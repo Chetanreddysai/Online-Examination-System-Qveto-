@@ -11,17 +11,21 @@ import com.qveto.exam.util.SessionManager;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
- * Student Dashboard Panel (Week 1 Application Shell).
+ * Student Dashboard Panel (Week 1 Application Shell & Week 4 Candidate Analytics).
  * Displays candidate greeting, profile overview, available examinations catalog,
- * examination instructions, and preparation guidelines.
+ * examination guidelines, past assessment history table, and attempt review breakdown.
  */
 public class StudentDashboardPanel extends JPanel {
 
@@ -39,7 +43,11 @@ public class StudentDashboardPanel extends JPanel {
     // Assessment History
     private JTable historyTable;
     private DefaultTableModel historyTableModel;
+    private JTextField historySearchField;
+    private JComboBox<String> historyFilterComboBox;
+    private JLabel historyCountLabel;
     private final List<ExamResult> currentStudentHistory = new ArrayList<>();
+    private final List<Integer> displayedHistoryIndices = new ArrayList<>();
 
     public StudentDashboardPanel(MainFrame mainFrame, AuthService authService, ExamService examService) {
         this.mainFrame = mainFrame;
@@ -214,13 +222,13 @@ public class StudentDashboardPanel extends JPanel {
         examSearchField = new JTextField();
         examSearchField.setFont(AppConstants.FONT_BODY);
         examSearchField.setToolTipText("Filter examinations by title or keyword");
-        examSearchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+        examSearchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
-            public void insertUpdate(javax.swing.event.DocumentEvent e) { filterExamsTable(); }
+            public void insertUpdate(DocumentEvent e) { filterExamsTable(); }
             @Override
-            public void removeUpdate(javax.swing.event.DocumentEvent e) { filterExamsTable(); }
+            public void removeUpdate(DocumentEvent e) { filterExamsTable(); }
             @Override
-            public void changedUpdate(javax.swing.event.DocumentEvent e) { filterExamsTable(); }
+            public void changedUpdate(DocumentEvent e) { filterExamsTable(); }
         });
 
         filterToolbar.add(searchIcon, BorderLayout.WEST);
@@ -294,7 +302,7 @@ public class StudentDashboardPanel extends JPanel {
         ));
 
         // Header toolbar
-        JPanel headerPanel = new JPanel(new BorderLayout());
+        JPanel headerPanel = new JPanel(new BorderLayout(12, 8));
         headerPanel.setOpaque(false);
 
         JLabel title = new JLabel("My Completed Assessments & Graded Reports");
@@ -316,10 +324,7 @@ public class StudentDashboardPanel extends JPanel {
                 JOptionPane.showMessageDialog(this, "Please select an attempt from the table below to review answers.", "No Selection", JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            if (selectedRow < currentStudentHistory.size()) {
-                ExamResult res = currentStudentHistory.get(selectedRow);
-                new AttemptReviewDialog((Frame) SwingUtilities.getWindowAncestor(this), res, examService).setVisible(true);
-            }
+            openAttemptReview(selectedRow);
         });
 
         JButton refreshBtn = new JButton("🔄 Refresh");
@@ -332,7 +337,49 @@ public class StudentDashboardPanel extends JPanel {
 
         headerPanel.add(title, BorderLayout.WEST);
         headerPanel.add(actions, BorderLayout.EAST);
-        panel.add(headerPanel, BorderLayout.NORTH);
+
+        // Filter toolbar for Assessment History
+        JPanel historyToolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 4));
+        historyToolbar.setOpaque(false);
+
+        JLabel histFilterLbl = new JLabel("Filter:");
+        histFilterLbl.setFont(AppConstants.FONT_BODY_BOLD);
+        histFilterLbl.setForeground(AppConstants.COLOR_TEXT_PRIMARY);
+
+        historyFilterComboBox = new JComboBox<>(new String[]{
+                "All Attempts",
+                "✔ Passed Attempts",
+                "✘ Failed Attempts"
+        });
+        historyFilterComboBox.setFont(AppConstants.FONT_BODY);
+        historyFilterComboBox.setBackground(Color.WHITE);
+        historyFilterComboBox.addActionListener(e -> filterHistoryTable());
+
+        JLabel histSearchLbl = new JLabel("Search:");
+        histSearchLbl.setFont(AppConstants.FONT_BODY_BOLD);
+        histSearchLbl.setForeground(AppConstants.COLOR_TEXT_PRIMARY);
+
+        historySearchField = new JTextField(15);
+        historySearchField.setFont(AppConstants.FONT_BODY);
+        historySearchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) { filterHistoryTable(); }
+            @Override
+            public void removeUpdate(DocumentEvent e) { filterHistoryTable(); }
+            @Override
+            public void changedUpdate(DocumentEvent e) { filterHistoryTable(); }
+        });
+
+        historyToolbar.add(histFilterLbl);
+        historyToolbar.add(historyFilterComboBox);
+        historyToolbar.add(histSearchLbl);
+        historyToolbar.add(historySearchField);
+
+        JPanel topContainer = new JPanel(new BorderLayout(0, 6));
+        topContainer.setOpaque(false);
+        topContainer.add(headerPanel, BorderLayout.NORTH);
+        topContainer.add(historyToolbar, BorderLayout.SOUTH);
+        panel.add(topContainer, BorderLayout.NORTH);
 
         // History Table
         String[] cols = {"Result ID", "Assessment Title", "Score Earned", "Max Marks", "Percentage", "Outcome", "Date & Time"};
@@ -341,9 +388,10 @@ public class StudentDashboardPanel extends JPanel {
             public boolean isCellEditable(int r, int c) { return false; }
         };
         historyTable = new JTable(historyTableModel);
-        historyTable.setRowHeight(28);
+        historyTable.setRowHeight(30);
         historyTable.setFont(AppConstants.FONT_BODY);
         historyTable.getTableHeader().setFont(AppConstants.FONT_BODY_BOLD);
+        historyTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         DefaultTableCellRenderer center = new DefaultTableCellRenderer();
         center.setHorizontalAlignment(JLabel.CENTER);
@@ -351,13 +399,73 @@ public class StudentDashboardPanel extends JPanel {
         historyTable.getColumnModel().getColumn(2).setCellRenderer(center);
         historyTable.getColumnModel().getColumn(3).setCellRenderer(center);
         historyTable.getColumnModel().getColumn(4).setCellRenderer(center);
-        historyTable.getColumnModel().getColumn(5).setCellRenderer(center);
+        historyTable.getColumnModel().getColumn(6).setCellRenderer(center);
+
+        // Outcome custom colored renderer
+        historyTable.getColumnModel().getColumn(5).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable tbl, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                Component c = super.getTableCellRendererComponent(tbl, value, isSelected, hasFocus, row, column);
+                setHorizontalAlignment(JLabel.CENTER);
+                setFont(new Font("Segoe UI", Font.BOLD, 12));
+                String text = value != null ? value.toString() : "";
+                if (text.contains("PASSED")) {
+                    setForeground(new Color(5, 150, 105));
+                } else if (text.contains("FAILED")) {
+                    setForeground(new Color(220, 38, 38));
+                } else {
+                    setForeground(AppConstants.COLOR_TEXT_PRIMARY);
+                }
+                return c;
+            }
+        });
+
+        // Double-click row listener to inspect attempt review dialog
+        historyTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && historyTable.getSelectedRow() != -1) {
+                    openAttemptReview(historyTable.getSelectedRow());
+                }
+            }
+        });
 
         JScrollPane scroll = new JScrollPane(historyTable);
         scroll.setBorder(new LineBorder(AppConstants.COLOR_BORDER, 1));
+
+        // Footer status bar
+        JPanel footerBar = new JPanel(new BorderLayout());
+        footerBar.setOpaque(false);
+        footerBar.setBorder(new EmptyBorder(6, 2, 0, 2));
+
+        historyCountLabel = new JLabel("Showing 0 of 0 recorded attempts");
+        historyCountLabel.setFont(AppConstants.FONT_SMALL);
+        historyCountLabel.setForeground(AppConstants.COLOR_TEXT_MUTED);
+
+        JLabel doubleClickTip = new JLabel("💡 Tip: Double-click any attempt row to review question-by-question breakdown.");
+        doubleClickTip.setFont(AppConstants.FONT_SMALL);
+        doubleClickTip.setForeground(AppConstants.COLOR_TEXT_MUTED);
+
+        footerBar.add(historyCountLabel, BorderLayout.WEST);
+        footerBar.add(doubleClickTip, BorderLayout.EAST);
+
         panel.add(scroll, BorderLayout.CENTER);
+        panel.add(footerBar, BorderLayout.SOUTH);
 
         return panel;
+    }
+
+    public void openAttemptReview(int selectedRow) {
+        if (selectedRow < 0 || selectedRow >= displayedHistoryIndices.size()) {
+            JOptionPane.showMessageDialog(this, "Please select an attempt from the table below to review answers.", "No Selection", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int actualIndex = displayedHistoryIndices.get(selectedRow);
+        if (actualIndex >= 0 && actualIndex < currentStudentHistory.size()) {
+            ExamResult res = currentStudentHistory.get(actualIndex);
+            new AttemptReviewDialog((Frame) SwingUtilities.getWindowAncestor(this), res, examService).setVisible(true);
+        }
     }
 
     public void refreshData() {
@@ -377,13 +485,49 @@ public class StudentDashboardPanel extends JPanel {
         }
 
         // 2. Refresh student history
-        historyTableModel.setRowCount(0);
         currentStudentHistory.clear();
         int userId = user != null ? user.getUserId() : 2;
         List<ExamResult> history = examService.getStudentHistory(userId);
         currentStudentHistory.addAll(history);
+        filterHistoryTable();
+    }
 
-        for (ExamResult r : history) {
+    /**
+     * Filters the candidate assessment history table dynamically by outcome and keyword query.
+     */
+    public void filterHistoryTable() {
+        if (historyTableModel == null) return;
+        historyTableModel.setRowCount(0);
+        displayedHistoryIndices.clear();
+
+        String filter = historyFilterComboBox != null && historyFilterComboBox.getSelectedItem() != null
+                ? historyFilterComboBox.getSelectedItem().toString()
+                : "All Attempts";
+        String query = historySearchField != null ? historySearchField.getText().trim().toLowerCase() : "";
+
+        for (int i = 0; i < currentStudentHistory.size(); i++) {
+            ExamResult r = currentStudentHistory.get(i);
+            boolean isPassed = r.isPassed();
+
+            boolean matchesOutcome = true;
+            if (filter.contains("Passed")) {
+                matchesOutcome = isPassed;
+            } else if (filter.contains("Failed")) {
+                matchesOutcome = !isPassed;
+            }
+
+            if (!matchesOutcome) continue;
+
+            if (!query.isEmpty()) {
+                String title = r.getExamTitle() != null ? r.getExamTitle().toLowerCase() : "";
+                String date = r.getGradedAt() != null ? r.getGradedAt().toString().toLowerCase() : "";
+                String idStr = String.valueOf(r.getResultId());
+                if (!title.contains(query) && !date.contains(query) && !idStr.contains(query)) {
+                    continue;
+                }
+            }
+
+            displayedHistoryIndices.add(i);
             historyTableModel.addRow(new Object[]{
                     r.getResultId(),
                     r.getExamTitle() != null ? r.getExamTitle() : "Assessment #" + r.getExamId(),
@@ -393,6 +537,11 @@ public class StudentDashboardPanel extends JPanel {
                     r.isPassed() ? "✔ PASSED" : "✘ FAILED",
                     r.getGradedAt() != null ? r.getGradedAt().toString() : "Recent"
             });
+        }
+
+        if (historyCountLabel != null) {
+            historyCountLabel.setText(String.format("Showing %d of %d recorded attempts (Filter: %s)",
+                    historyTableModel.getRowCount(), currentStudentHistory.size(), filter));
         }
     }
 
@@ -428,5 +577,33 @@ public class StudentDashboardPanel extends JPanel {
 
     public List<Exam> getCachedAvailableExams() {
         return Collections.unmodifiableList(cachedAvailableExams);
+    }
+
+    public JTable getHistoryTable() {
+        return historyTable;
+    }
+
+    public DefaultTableModel getHistoryTableModel() {
+        return historyTableModel;
+    }
+
+    public JTextField getHistorySearchField() {
+        return historySearchField;
+    }
+
+    public JComboBox<String> getHistoryFilterComboBox() {
+        return historyFilterComboBox;
+    }
+
+    public JLabel getHistoryCountLabel() {
+        return historyCountLabel;
+    }
+
+    public List<ExamResult> getCurrentStudentHistory() {
+        return Collections.unmodifiableList(currentStudentHistory);
+    }
+
+    public List<Integer> getDisplayedHistoryIndices() {
+        return Collections.unmodifiableList(displayedHistoryIndices);
     }
 }
