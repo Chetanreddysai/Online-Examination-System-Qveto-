@@ -3,6 +3,7 @@ package com.qveto.exam;
 import com.qveto.exam.model.*;
 import com.qveto.exam.service.AuthService;
 import com.qveto.exam.service.ExamService;
+import com.qveto.exam.ui.AttemptReviewDialog;
 import com.qveto.exam.ui.ExamResultPanel;
 import com.qveto.exam.ui.MainFrame;
 import com.qveto.exam.ui.StudentDashboardPanel;
@@ -11,6 +12,7 @@ import com.qveto.exam.util.AppConstants;
 import com.qveto.exam.util.SessionManager;
 
 import javax.swing.*;
+import java.awt.Frame;
 import java.util.*;
 
 /**
@@ -618,5 +620,118 @@ public class FrontendUITest {
         Assert.assertTrue(unsealedInspect.contains("Accurate!"), "Unsealed rationale should provide pedagogical reinforcement");
 
         frame.dispose();
+    }
+
+    public void testCandidateAssessmentHistoryFiltering() {
+        AuthService authService = new AuthService();
+        ExamService examService = new ExamService();
+        MainFrame frame = new MainFrame();
+
+        User student = new User(2, "Alice Student", "alice@qveto.com", Role.STUDENT, "9876543210");
+        SessionManager.setCurrentUser(student);
+
+        StudentDashboardPanel dashboard = new StudentDashboardPanel(frame, authService, examService);
+        dashboard.refreshData();
+
+        JTable histTable = dashboard.getHistoryTable();
+        Assert.assertNotNull(histTable, "History table should be instantiated");
+        int totalAttempts = dashboard.getCurrentStudentHistory().size();
+
+        // If mock/DB returns history attempts
+        if (totalAttempts > 0) {
+            Assert.assertEquals(totalAttempts, histTable.getRowCount(), "History table should display all candidate attempts");
+
+            // Filter by Passed
+            dashboard.getHistoryFilterComboBox().setSelectedIndex(1);
+            dashboard.filterHistoryTable();
+            for (int r = 0; r < histTable.getRowCount(); r++) {
+                String outcome = histTable.getValueAt(r, 5).toString();
+                Assert.assertTrue(outcome.contains("PASSED"), "Outcome must be PASSED in filtered view");
+            }
+
+            // Filter by Failed
+            dashboard.getHistoryFilterComboBox().setSelectedIndex(2);
+            dashboard.filterHistoryTable();
+            for (int r = 0; r < histTable.getRowCount(); r++) {
+                String outcome = histTable.getValueAt(r, 5).toString();
+                Assert.assertTrue(outcome.contains("FAILED"), "Outcome must be FAILED in filtered view");
+            }
+
+            // Reset Filter
+            dashboard.getHistoryFilterComboBox().setSelectedIndex(0);
+            dashboard.filterHistoryTable();
+            Assert.assertEquals(totalAttempts, histTable.getRowCount(), "Resetting filter should restore all attempts");
+
+            // Search by non-existent query
+            dashboard.getHistorySearchField().setText("NonExistentAssessmentTitle999");
+            Assert.assertEquals(0, histTable.getRowCount(), "Non-existent search query should yield 0 rows");
+
+            // Clear search
+            dashboard.getHistorySearchField().setText("");
+            Assert.assertEquals(totalAttempts, histTable.getRowCount(), "Clearing search restores all rows");
+        }
+
+        frame.dispose();
+    }
+
+    public void testAttemptReviewDialogBreakdownAndFiltering() {
+        ExamResult result = new ExamResult(50, 801, 2, 1, 3, 2, 1, 1, 10.0, 30.0, 33.3, false, new java.sql.Timestamp(System.currentTimeMillis()));
+        result.setExamTitle("Mock Core Java Assessment");
+        result.setStudentName("Alice Student");
+
+        List<Question> questions = new ArrayList<>();
+        questions.add(new Question(401, "Java", "Which collection is synchronized?", "ArrayList", "Vector", "LinkedList", "HashSet", "B", 10.0));
+        questions.add(new Question(402, "Java", "What is default value of boolean?", "true", "false", "null", "0", "B", 10.0));
+        questions.add(new Question(403, "Java", "Which keyword prevents inheritance?", "static", "abstract", "final", "const", "C", 10.0));
+
+        Map<Integer, String> answers = new HashMap<>();
+        answers.put(401, "B"); // Correct (+10)
+        answers.put(402, "A"); // Incorrect (User 'A', Key 'B')
+        // 403 skipped
+
+        AttemptReviewDialog dialog = new AttemptReviewDialog((Frame) null, result, questions, answers);
+
+        // 1. Initial State: All 3 questions
+        Assert.assertEquals(3, dialog.getTableModel().getRowCount(), "Dialog table should contain all 3 questions");
+        Assert.assertEquals("✔ Correct", dialog.getTableModel().getValueAt(0, 4), "Q1 should be graded as Correct");
+        Assert.assertEquals("✘ Incorrect", dialog.getTableModel().getValueAt(1, 4), "Q2 should be graded as Incorrect");
+        Assert.assertEquals("○ Skipped", dialog.getTableModel().getValueAt(2, 4), "Q3 should be graded as Skipped");
+        Assert.assertEquals(33, dialog.getProgressBar().getValue(), "Progress bar should show 33%");
+
+        // 2. Filter: Correct Only
+        dialog.getFilterComboBox().setSelectedIndex(1);
+        Assert.assertEquals(1, dialog.getTableModel().getRowCount(), "Filter Correct Only should show 1 row");
+        Assert.assertEquals("✔ Correct", dialog.getTableModel().getValueAt(0, 4), "Outcome must be Correct");
+        Assert.assertTrue(dialog.getTableModel().getValueAt(0, 1).toString().contains("synchronized"), "Row should be Q401");
+
+        // 3. Filter: Incorrect Only
+        dialog.getFilterComboBox().setSelectedIndex(2);
+        Assert.assertEquals(1, dialog.getTableModel().getRowCount(), "Filter Incorrect Only should show 1 row");
+        Assert.assertEquals("✘ Incorrect", dialog.getTableModel().getValueAt(0, 4), "Outcome must be Incorrect");
+        Assert.assertTrue(dialog.getTableModel().getValueAt(0, 1).toString().contains("boolean"), "Row should be Q402");
+
+        // 4. Filter: Skipped Only
+        dialog.getFilterComboBox().setSelectedIndex(3);
+        Assert.assertEquals(1, dialog.getTableModel().getRowCount(), "Filter Skipped Only should show 1 row");
+        Assert.assertEquals("○ Skipped", dialog.getTableModel().getValueAt(0, 4), "Outcome must be Skipped");
+        Assert.assertTrue(dialog.getTableModel().getValueAt(0, 1).toString().contains("inheritance"), "Row should be Q403");
+
+        // 5. Keyword search filter
+        dialog.getFilterComboBox().setSelectedIndex(0); // Reset to All
+        Assert.assertEquals(3, dialog.getTableModel().getRowCount(), "Reset to All should display 3 rows");
+
+        dialog.getSearchField().setText("boolean");
+        Assert.assertEquals(1, dialog.getTableModel().getRowCount(), "Search 'boolean' should return 1 row");
+
+        dialog.getSearchField().setText("");
+        Assert.assertEquals(3, dialog.getTableModel().getRowCount(), "Clearing search restores 3 rows");
+
+        // 6. Detailed question inspection text
+        String inspectDetails = dialog.getQuestionInspectionDetails(0);
+        Assert.assertTrue(inspectDetails.contains("Candidate Selection: Option B"), "Inspection must show Candidate Choice B");
+        Assert.assertTrue(inspectDetails.contains("Correct Answer: Option B"), "Inspection must show Correct Choice B");
+        Assert.assertTrue(inspectDetails.contains("Accurate!"), "Inspection must include pedagogical rationale");
+
+        dialog.dispose();
     }
 }
