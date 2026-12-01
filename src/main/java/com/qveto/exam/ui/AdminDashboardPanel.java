@@ -12,17 +12,22 @@ import com.qveto.exam.util.SessionManager;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
- * Administrator Dashboard Panel (Week 1 Application Shell).
+ * Administrator Dashboard Panel (Week 1 Application Shell & Week 4 Admin Analytics).
  * Provides overview metrics, exam management listings, question bank preview,
- * and secure session controls.
+ * multi-filter candidate score analytics, breakdown inspection, and CSV export.
  */
 public class AdminDashboardPanel extends JPanel {
 
@@ -39,12 +44,25 @@ public class AdminDashboardPanel extends JPanel {
     private JTable questionsTable;
     private DefaultTableModel questionsTableModel;
 
-    // Results & Reports Management
+    // Results & Analytics Management (Day 22)
     private JTable resultsTable;
     private DefaultTableModel resultsTableModel;
     private final List<ExamResult> allCandidateResults = new ArrayList<>();
+    private final List<ExamResult> filteredCandidateResults = new ArrayList<>();
+
     private JComboBox<String> examFilterCombo;
+    private JComboBox<String> outcomeFilterCombo;
+    private JComboBox<String> scoreRangeCombo;
     private JTextField candidateSearchField;
+    private JButton exportBtn;
+    private JButton resetFiltersBtn;
+    private JLabel resultsCountLabel;
+
+    // Live Analytics KPI Labels
+    private JLabel filteredCountLabel;
+    private JLabel avgPercentageLabel;
+    private JLabel filteredPassRateLabel;
+    private JLabel highestScoreLabel;
 
     public AdminDashboardPanel(MainFrame mainFrame, AuthService authService, ExamService examService) {
         this.mainFrame = mainFrame;
@@ -112,7 +130,7 @@ public class AdminDashboardPanel extends JPanel {
 
         metricsPanel.add(createMetricCard("Configured Exams", totalExamsLabel, new Color(30, 64, 175)));
         metricsPanel.add(createMetricCard("Question Bank Items", totalQuestionsLabel, new Color(13, 148, 136)));
-        metricsPanel.add(createMetricCard("System Completion Rate", completionRateLabel, new Color(16, 185, 129)));
+        metricsPanel.add(createMetricCard("System Pass Rate", completionRateLabel, new Color(16, 185, 129)));
 
         contentPanel.add(metricsPanel, BorderLayout.NORTH);
 
@@ -248,38 +266,18 @@ public class AdminDashboardPanel extends JPanel {
     private JPanel createResultsTab() {
         JPanel tab = new JPanel(new BorderLayout(0, 10));
         tab.setBackground(Color.WHITE);
-        tab.setBorder(new EmptyBorder(12, 12, 12, 12));
+        tab.setBorder(new EmptyBorder(14, 14, 14, 14));
 
-        // Top Filter & Search Toolbar
-        JPanel topToolBar = new JPanel(new BorderLayout(10, 0));
-        topToolBar.setOpaque(false);
+        // 1. Header & Action Buttons
+        JPanel headerBar = new JPanel(new BorderLayout(10, 0));
+        headerBar.setOpaque(false);
 
-        JLabel tabTitle = new JLabel("Candidate Submissions & Grading Analytics");
+        JLabel tabTitle = new JLabel("Candidate Submissions & Multi-Filter Score Analytics");
         tabTitle.setFont(AppConstants.FONT_HEADER);
         tabTitle.setForeground(AppConstants.COLOR_PRIMARY);
 
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        controls.setOpaque(false);
-
-        JLabel filterLbl = new JLabel("Exam:");
-        filterLbl.setFont(AppConstants.FONT_SMALL);
-
-        examFilterCombo = new JComboBox<>();
-        examFilterCombo.setFont(AppConstants.FONT_SMALL);
-        examFilterCombo.addItem("All Examinations");
-        examFilterCombo.addActionListener(e -> applyResultFilters());
-
-        JLabel searchLbl = new JLabel("Search:");
-        searchLbl.setFont(AppConstants.FONT_SMALL);
-
-        candidateSearchField = new JTextField(10);
-        candidateSearchField.setFont(AppConstants.FONT_SMALL);
-        candidateSearchField.addKeyListener(new java.awt.event.KeyAdapter() {
-            @Override
-            public void keyReleased(java.awt.event.KeyEvent e) {
-                applyResultFilters();
-            }
-        });
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
 
         JButton viewBreakdownBtn = new JButton("🔍 View Breakdown");
         viewBreakdownBtn.setFont(AppConstants.FONT_BODY_BOLD);
@@ -287,24 +285,15 @@ public class AdminDashboardPanel extends JPanel {
         viewBreakdownBtn.setBackground(AppConstants.COLOR_PRIMARY);
         viewBreakdownBtn.setFocusPainted(false);
         viewBreakdownBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        viewBreakdownBtn.addActionListener(e -> {
-            int selectedRow = resultsTable.getSelectedRow();
-            if (selectedRow == -1) {
-                JOptionPane.showMessageDialog(this, "Please select a submission from the table to inspect.", "No Selection", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            if (selectedRow < allCandidateResults.size()) {
-                ExamResult res = allCandidateResults.get(selectedRow);
-                new AttemptReviewDialog((Frame) SwingUtilities.getWindowAncestor(this), res, examService).setVisible(true);
-            }
-        });
+        viewBreakdownBtn.addActionListener(e -> openSelectedCandidateBreakdown());
 
-        JButton exportBtn = new JButton("📊 Export CSV");
+        exportBtn = new JButton("📊 Export CSV Report");
         exportBtn.setFont(AppConstants.FONT_BODY_BOLD);
         exportBtn.setForeground(Color.WHITE);
         exportBtn.setBackground(new Color(16, 185, 129));
         exportBtn.setFocusPainted(false);
         exportBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        exportBtn.setToolTipText("Export currently filtered candidate analytics to a CSV spreadsheet");
         exportBtn.addActionListener(e -> exportResultsReport());
 
         JButton refreshBtn = new JButton("🔄 Refresh");
@@ -312,28 +301,116 @@ public class AdminDashboardPanel extends JPanel {
         refreshBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         refreshBtn.addActionListener(e -> refreshData());
 
-        controls.add(filterLbl);
-        controls.add(examFilterCombo);
-        controls.add(searchLbl);
-        controls.add(candidateSearchField);
-        controls.add(viewBreakdownBtn);
-        controls.add(exportBtn);
-        controls.add(refreshBtn);
+        actions.add(viewBreakdownBtn);
+        actions.add(exportBtn);
+        actions.add(refreshBtn);
 
-        topToolBar.add(tabTitle, BorderLayout.WEST);
-        topToolBar.add(controls, BorderLayout.EAST);
-        tab.add(topToolBar, BorderLayout.NORTH);
+        headerBar.add(tabTitle, BorderLayout.WEST);
+        headerBar.add(actions, BorderLayout.EAST);
 
-        // Results Table
+        // 2. Live Analytics KPI Deck for Filtered Results
+        JPanel analyticsDeck = new JPanel(new GridLayout(1, 4, 12, 0));
+        analyticsDeck.setOpaque(false);
+        analyticsDeck.setBorder(new EmptyBorder(4, 0, 4, 0));
+
+        filteredCountLabel = new JLabel("0 Submissions", JLabel.CENTER);
+        avgPercentageLabel = new JLabel("0.0%", JLabel.CENTER);
+        filteredPassRateLabel = new JLabel("0.0%", JLabel.CENTER);
+        highestScoreLabel = new JLabel("0.0 / 0.0", JLabel.CENTER);
+
+        analyticsDeck.add(createAnalyticsMiniCard("Filtered Submissions", filteredCountLabel, AppConstants.COLOR_PRIMARY));
+        analyticsDeck.add(createAnalyticsMiniCard("Mean Percentage", avgPercentageLabel, AppConstants.COLOR_SECONDARY));
+        analyticsDeck.add(createAnalyticsMiniCard("Filtered Pass Rate", filteredPassRateLabel, new Color(16, 185, 129)));
+        analyticsDeck.add(createAnalyticsMiniCard("Highest Score", highestScoreLabel, new Color(124, 58, 237)));
+
+        // 3. Multi-Filter & Search Toolbar
+        JPanel filterToolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 4));
+        filterToolbar.setBackground(new Color(248, 250, 252));
+        filterToolbar.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
+                new EmptyBorder(6, 10, 6, 10)
+        ));
+
+        JLabel examLbl = new JLabel("Exam:");
+        examLbl.setFont(AppConstants.FONT_SMALL);
+        examFilterCombo = new JComboBox<>();
+        examFilterCombo.setFont(AppConstants.FONT_SMALL);
+        examFilterCombo.setBackground(Color.WHITE);
+        examFilterCombo.addItem("All Examinations");
+        examFilterCombo.addActionListener(e -> applyResultFilters());
+
+        JLabel outcomeLbl = new JLabel("Outcome:");
+        outcomeLbl.setFont(AppConstants.FONT_SMALL);
+        outcomeFilterCombo = new JComboBox<>(new String[]{
+                "All Outcomes",
+                "✔ Passed Only",
+                "✘ Failed Only"
+        });
+        outcomeFilterCombo.setFont(AppConstants.FONT_SMALL);
+        outcomeFilterCombo.setBackground(Color.WHITE);
+        outcomeFilterCombo.addActionListener(e -> applyResultFilters());
+
+        JLabel rangeLbl = new JLabel("Score Bracket:");
+        rangeLbl.setFont(AppConstants.FONT_SMALL);
+        scoreRangeCombo = new JComboBox<>(new String[]{
+                "All Scores",
+                "Distinction (80%+)",
+                "Merit (50% - 79%)",
+                "Needs Attention (<50%)"
+        });
+        scoreRangeCombo.setFont(AppConstants.FONT_SMALL);
+        scoreRangeCombo.setBackground(Color.WHITE);
+        scoreRangeCombo.addActionListener(e -> applyResultFilters());
+
+        JLabel searchLbl = new JLabel("Search:");
+        searchLbl.setFont(AppConstants.FONT_SMALL);
+        candidateSearchField = new JTextField(12);
+        candidateSearchField.setFont(AppConstants.FONT_SMALL);
+        candidateSearchField.setToolTipText("Search by candidate name, exam title, or result ID");
+        candidateSearchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) { applyResultFilters(); }
+            @Override
+            public void removeUpdate(DocumentEvent e) { applyResultFilters(); }
+            @Override
+            public void changedUpdate(DocumentEvent e) { applyResultFilters(); }
+        });
+
+        resetFiltersBtn = new JButton("Reset Filters");
+        resetFiltersBtn.setFont(AppConstants.FONT_SMALL);
+        resetFiltersBtn.setFocusPainted(false);
+        resetFiltersBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        resetFiltersBtn.addActionListener(e -> resetResultFilters());
+
+        filterToolbar.add(examLbl);
+        filterToolbar.add(examFilterCombo);
+        filterToolbar.add(outcomeLbl);
+        filterToolbar.add(outcomeFilterCombo);
+        filterToolbar.add(rangeLbl);
+        filterToolbar.add(scoreRangeCombo);
+        filterToolbar.add(searchLbl);
+        filterToolbar.add(candidateSearchField);
+        filterToolbar.add(resetFiltersBtn);
+
+        JPanel topStack = new JPanel(new BorderLayout(0, 8));
+        topStack.setOpaque(false);
+        topStack.add(headerBar, BorderLayout.NORTH);
+        topStack.add(analyticsDeck, BorderLayout.CENTER);
+        topStack.add(filterToolbar, BorderLayout.SOUTH);
+
+        tab.add(topStack, BorderLayout.NORTH);
+
+        // 4. Results Table
         String[] cols = {"Result ID", "Candidate Name", "Examination Title", "Score", "Max Marks", "Percentage", "Outcome", "Graded At"};
         resultsTableModel = new DefaultTableModel(cols, 0) {
             @Override
             public boolean isCellEditable(int r, int c) { return false; }
         };
         resultsTable = new JTable(resultsTableModel);
-        resultsTable.setRowHeight(28);
+        resultsTable.setRowHeight(30);
         resultsTable.setFont(AppConstants.FONT_BODY);
         resultsTable.getTableHeader().setFont(AppConstants.FONT_BODY_BOLD);
+        resultsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         DefaultTableCellRenderer center = new DefaultTableCellRenderer();
         center.setHorizontalAlignment(JLabel.CENTER);
@@ -341,61 +418,287 @@ public class AdminDashboardPanel extends JPanel {
         resultsTable.getColumnModel().getColumn(3).setCellRenderer(center);
         resultsTable.getColumnModel().getColumn(4).setCellRenderer(center);
         resultsTable.getColumnModel().getColumn(5).setCellRenderer(center);
-        resultsTable.getColumnModel().getColumn(6).setCellRenderer(center);
+        resultsTable.getColumnModel().getColumn(7).setCellRenderer(center);
+
+        // Outcome colored badge renderer
+        resultsTable.getColumnModel().getColumn(6).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable tbl, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                Component c = super.getTableCellRendererComponent(tbl, value, isSelected, hasFocus, row, column);
+                setHorizontalAlignment(JLabel.CENTER);
+                setFont(new Font("Segoe UI", Font.BOLD, 12));
+                String text = value != null ? value.toString() : "";
+                if (text.contains("PASSED")) {
+                    setForeground(new Color(5, 150, 105));
+                } else if (text.contains("FAILED")) {
+                    setForeground(new Color(220, 38, 38));
+                } else {
+                    setForeground(AppConstants.COLOR_TEXT_PRIMARY);
+                }
+                return c;
+            }
+        });
+
+        // Double-click row listener to inspect submission
+        resultsTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && resultsTable.getSelectedRow() != -1) {
+                    openSelectedCandidateBreakdown();
+                }
+            }
+        });
 
         JScrollPane scroll = new JScrollPane(resultsTable);
         scroll.setBorder(new LineBorder(AppConstants.COLOR_BORDER, 1));
         tab.add(scroll, BorderLayout.CENTER);
 
+        // 5. Status Footer Bar
+        JPanel footerBar = new JPanel(new BorderLayout());
+        footerBar.setOpaque(false);
+        footerBar.setBorder(new EmptyBorder(6, 2, 0, 2));
+
+        resultsCountLabel = new JLabel("Showing 0 of 0 candidate submissions");
+        resultsCountLabel.setFont(AppConstants.FONT_SMALL);
+        resultsCountLabel.setForeground(AppConstants.COLOR_TEXT_MUTED);
+
+        JLabel doubleClickTip = new JLabel("💡 Tip: Double-click any row to inspect answers, or click 'Export CSV Report' to download filtered analytics.");
+        doubleClickTip.setFont(AppConstants.FONT_SMALL);
+        doubleClickTip.setForeground(AppConstants.COLOR_TEXT_MUTED);
+
+        footerBar.add(resultsCountLabel, BorderLayout.WEST);
+        footerBar.add(doubleClickTip, BorderLayout.EAST);
+        tab.add(footerBar, BorderLayout.SOUTH);
+
         return tab;
     }
 
-    private void applyResultFilters() {
-        if (resultsTableModel == null) return;
-        resultsTableModel.setRowCount(0);
+    private JPanel createAnalyticsMiniCard(String title, JLabel valueLabel, Color accentColor) {
+        JPanel card = new JPanel(new GridLayout(2, 1, 0, 2));
+        card.setBackground(new Color(249, 250, 251));
+        card.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
+                new EmptyBorder(8, 12, 8, 12)
+        ));
 
-        String selectedExam = (String) examFilterCombo.getSelectedItem();
-        boolean filterAllExams = (selectedExam == null || "All Examinations".equals(selectedExam));
-        String searchText = candidateSearchField != null ? candidateSearchField.getText().trim().toLowerCase() : "";
+        JLabel tLbl = new JLabel(title, JLabel.CENTER);
+        tLbl.setFont(AppConstants.FONT_SMALL);
+        tLbl.setForeground(AppConstants.COLOR_TEXT_MUTED);
 
-        for (ExamResult r : allCandidateResults) {
-            boolean examMatches = filterAllExams || (r.getExamTitle() != null && r.getExamTitle().equalsIgnoreCase(selectedExam));
-            boolean searchMatches = searchText.isEmpty() ||
-                    (r.getStudentName() != null && r.getStudentName().toLowerCase().contains(searchText)) ||
-                    (r.getExamTitle() != null && r.getExamTitle().toLowerCase().contains(searchText));
+        valueLabel.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        valueLabel.setForeground(accentColor);
 
-            if (examMatches && searchMatches) {
-                resultsTableModel.addRow(new Object[]{
-                        r.getResultId(),
-                        r.getStudentName() != null ? r.getStudentName() : "Candidate #" + r.getUserId(),
-                        r.getExamTitle() != null ? r.getExamTitle() : "Assessment #" + r.getExamId(),
-                        String.format("%.1f", r.getScore()),
-                        String.format("%.1f", r.getTotalMarks()),
-                        String.format("%.1f%%", r.getPercentage()),
-                        r.isPassed() ? "✔ PASSED" : "✘ FAILED",
-                        r.getGradedAt() != null ? r.getGradedAt().toString() : "Recent"
-                });
-            }
+        card.add(tLbl);
+        card.add(valueLabel);
+        return card;
+    }
+
+    private void openSelectedCandidateBreakdown() {
+        int selectedRow = resultsTable.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Please select a submission from the table to inspect.", "No Selection", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (selectedRow < filteredCandidateResults.size()) {
+            ExamResult res = filteredCandidateResults.get(selectedRow);
+            new AttemptReviewDialog((Frame) SwingUtilities.getWindowAncestor(this), res, examService).setVisible(true);
         }
     }
 
+    /**
+     * Resets all multi-filter controls to show the complete submission dataset.
+     */
+    public void resetResultFilters() {
+        if (examFilterCombo != null && examFilterCombo.getItemCount() > 0) {
+            examFilterCombo.setSelectedIndex(0);
+        }
+        if (outcomeFilterCombo != null) {
+            outcomeFilterCombo.setSelectedIndex(0);
+        }
+        if (scoreRangeCombo != null) {
+            scoreRangeCombo.setSelectedIndex(0);
+        }
+        if (candidateSearchField != null) {
+            candidateSearchField.setText("");
+        }
+        applyResultFilters();
+    }
+
+    /**
+     * Applies exam, outcome, score bracket, and keyword filters concurrently
+     * and recomputes live analytics KPI metrics for the filtered view.
+     */
+    public void applyResultFilters() {
+        if (resultsTableModel == null) return;
+        resultsTableModel.setRowCount(0);
+        filteredCandidateResults.clear();
+
+        String selectedExam = examFilterCombo != null && examFilterCombo.getSelectedItem() != null
+                ? examFilterCombo.getSelectedItem().toString() : "All Examinations";
+        boolean filterAllExams = "All Examinations".equals(selectedExam);
+
+        String outcomeSelection = outcomeFilterCombo != null && outcomeFilterCombo.getSelectedItem() != null
+                ? outcomeFilterCombo.getSelectedItem().toString() : "All Outcomes";
+
+        String scoreRange = scoreRangeCombo != null && scoreRangeCombo.getSelectedItem() != null
+                ? scoreRangeCombo.getSelectedItem().toString() : "All Scores";
+
+        String searchText = candidateSearchField != null ? candidateSearchField.getText().trim().toLowerCase() : "";
+
+        for (ExamResult r : allCandidateResults) {
+            // 1. Exam filter
+            boolean examMatches = filterAllExams || (r.getExamTitle() != null && r.getExamTitle().equalsIgnoreCase(selectedExam));
+            if (!examMatches) continue;
+
+            // 2. Outcome filter
+            if (outcomeSelection.contains("Passed") && !r.isPassed()) continue;
+            if (outcomeSelection.contains("Failed") && r.isPassed()) continue;
+
+            // 3. Score bracket filter
+            double pct = r.getPercentage();
+            if (scoreRange.contains("Distinction") && pct < 80.0) continue;
+            if (scoreRange.contains("Merit") && (pct < 50.0 || pct >= 80.0)) continue;
+            if (scoreRange.contains("Needs Attention") && pct >= 50.0) continue;
+
+            // 4. Keyword search filter
+            if (!searchText.isEmpty()) {
+                boolean nameMatch = r.getStudentName() != null && r.getStudentName().toLowerCase().contains(searchText);
+                boolean examMatch = r.getExamTitle() != null && r.getExamTitle().toLowerCase().contains(searchText);
+                boolean idMatch = String.valueOf(r.getResultId()).contains(searchText);
+                if (!nameMatch && !examMatch && !idMatch) continue;
+            }
+
+            filteredCandidateResults.add(r);
+            resultsTableModel.addRow(new Object[]{
+                    r.getResultId(),
+                    r.getStudentName() != null ? r.getStudentName() : "Candidate #" + r.getUserId(),
+                    r.getExamTitle() != null ? r.getExamTitle() : "Assessment #" + r.getExamId(),
+                    String.format("%.1f", r.getScore()),
+                    String.format("%.1f", r.getTotalMarks()),
+                    String.format("%.1f%%", r.getPercentage()),
+                    r.isPassed() ? "✔ PASSED" : "✘ FAILED",
+                    r.getGradedAt() != null ? r.getGradedAt().toString() : "Recent"
+            });
+        }
+
+        updateFilteredAnalyticsMetrics();
+    }
+
+    private void updateFilteredAnalyticsMetrics() {
+        int count = filteredCandidateResults.size();
+        if (filteredCountLabel != null) {
+            filteredCountLabel.setText(count + (count == 1 ? " Submission" : " Submissions"));
+        }
+
+        if (resultsCountLabel != null) {
+            resultsCountLabel.setText(String.format("Showing %d of %d candidate submissions",
+                    count, allCandidateResults.size()));
+        }
+
+        if (count == 0) {
+            if (avgPercentageLabel != null) avgPercentageLabel.setText("0.0%");
+            if (filteredPassRateLabel != null) filteredPassRateLabel.setText("0.0%");
+            if (highestScoreLabel != null) highestScoreLabel.setText("0.0 / 0.0");
+            return;
+        }
+
+        double pctSum = 0.0;
+        int passed = 0;
+        ExamResult best = filteredCandidateResults.get(0);
+
+        for (ExamResult r : filteredCandidateResults) {
+            pctSum += r.getPercentage();
+            if (r.isPassed()) passed++;
+            if (r.getPercentage() > best.getPercentage()
+                    || (r.getPercentage() == best.getPercentage() && r.getScore() > best.getScore())) {
+                best = r;
+            }
+        }
+
+        double avgPct = pctSum / count;
+        double passRate = ((double) passed / count) * 100.0;
+
+        if (avgPercentageLabel != null) avgPercentageLabel.setText(String.format("%.1f%%", avgPct));
+        if (filteredPassRateLabel != null) filteredPassRateLabel.setText(String.format("%.1f%%", passRate));
+        if (highestScoreLabel != null) {
+            highestScoreLabel.setText(String.format("%.1f / %.1f", best.getScore(), best.getTotalMarks()));
+        }
+    }
+
+    /**
+     * Interactive CSV export trigger writing the currently filtered candidate analytics.
+     */
     private void exportResultsReport() {
+        if (filteredCandidateResults.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "No candidate submissions match the current filter to export.",
+                    "Nothing to Export",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
         JFileChooser chooser = new JFileChooser();
         chooser.setSelectedFile(new File("candidate_assessment_results.csv"));
         int choice = chooser.showSaveDialog(this);
 
         if (choice == JFileChooser.APPROVE_OPTION) {
             File file = chooser.getSelectedFile();
-            boolean ok = examService.exportResultsToCSV(file, allCandidateResults);
+            boolean ok = exportFilteredResultsToCSV(file);
             if (ok) {
                 JOptionPane.showMessageDialog(this,
-                        "Assessment results successfully exported to:\n" + file.getAbsolutePath(),
+                        String.format("%d candidate result(s) exported successfully to:\n%s",
+                                filteredCandidateResults.size(), file.getAbsolutePath()),
                         "Export Successful",
                         JOptionPane.INFORMATION_MESSAGE);
             } else {
                 JOptionPane.showMessageDialog(this, "Failed to write CSV file. Please check folder permissions.", "Export Failed", JOptionPane.ERROR_MESSAGE);
             }
         }
+    }
+
+    /**
+     * Programmatic CSV export helper writing the currently filtered results dataset.
+     */
+    public boolean exportFilteredResultsToCSV(File targetFile) {
+        if (targetFile == null || filteredCandidateResults.isEmpty()) {
+            return false;
+        }
+        return examService.exportResultsToCSV(targetFile, filteredCandidateResults);
+    }
+
+    /**
+     * Populates custom candidate results dataset into the analytics table and syncs exam filter options.
+     */
+    public void setCandidateResultsForDisplay(List<ExamResult> results) {
+        allCandidateResults.clear();
+        if (results != null) {
+            allCandidateResults.addAll(results);
+        }
+
+        if (examFilterCombo != null) {
+            String currentFilter = (String) examFilterCombo.getSelectedItem();
+            examFilterCombo.removeAllItems();
+            examFilterCombo.addItem("All Examinations");
+            List<String> seenTitles = new ArrayList<>();
+            for (Exam ex : examService.getAvailableExams()) {
+                if (ex.getTitle() != null && !seenTitles.contains(ex.getTitle())) {
+                    seenTitles.add(ex.getTitle());
+                    examFilterCombo.addItem(ex.getTitle());
+                }
+            }
+            for (ExamResult r : allCandidateResults) {
+                if (r.getExamTitle() != null && !seenTitles.contains(r.getExamTitle())) {
+                    seenTitles.add(r.getExamTitle());
+                    examFilterCombo.addItem(r.getExamTitle());
+                }
+            }
+            if (currentFilter != null) {
+                examFilterCombo.setSelectedItem(currentFilter);
+            }
+        }
+
+        applyResultFilters();
     }
 
     private JPanel createMetricCard(String title, JLabel valueLabel, Color accentColor) {
@@ -456,23 +759,8 @@ public class AdminDashboardPanel extends JPanel {
         totalQuestionsLabel.setText(String.valueOf(bankQuestions.size()));
 
         // Refresh Results & Reports
-        allCandidateResults.clear();
         List<ExamResult> results = examService.getAllCandidateResults();
-        allCandidateResults.addAll(results);
-
-        if (examFilterCombo != null) {
-            String currentFilter = (String) examFilterCombo.getSelectedItem();
-            examFilterCombo.removeAllItems();
-            examFilterCombo.addItem("All Examinations");
-            for (Exam ex : exams) {
-                examFilterCombo.addItem(ex.getTitle());
-            }
-            if (currentFilter != null) {
-                examFilterCombo.setSelectedItem(currentFilter);
-            }
-        }
-
-        applyResultFilters();
+        setCandidateResultsForDisplay(results);
 
         // Calculate dynamic system completion / pass rate
         if (!results.isEmpty()) {
@@ -485,5 +773,65 @@ public class AdminDashboardPanel extends JPanel {
         } else {
             completionRateLabel.setText("N/A");
         }
+    }
+
+    public JTable getResultsTable() {
+        return resultsTable;
+    }
+
+    public DefaultTableModel getResultsTableModel() {
+        return resultsTableModel;
+    }
+
+    public JComboBox<String> getExamFilterCombo() {
+        return examFilterCombo;
+    }
+
+    public JComboBox<String> getOutcomeFilterCombo() {
+        return outcomeFilterCombo;
+    }
+
+    public JComboBox<String> getScoreRangeCombo() {
+        return scoreRangeCombo;
+    }
+
+    public JTextField getCandidateSearchField() {
+        return candidateSearchField;
+    }
+
+    public JButton getExportBtn() {
+        return exportBtn;
+    }
+
+    public JButton getResetFiltersBtn() {
+        return resetFiltersBtn;
+    }
+
+    public JLabel getResultsCountLabel() {
+        return resultsCountLabel;
+    }
+
+    public JLabel getFilteredCountLabel() {
+        return filteredCountLabel;
+    }
+
+    public JLabel getAvgPercentageLabel() {
+        return avgPercentageLabel;
+    }
+
+    public JLabel getFilteredPassRateLabel() {
+        return filteredPassRateLabel;
+    }
+
+    public JLabel getHighestScoreLabel() {
+        return highestScoreLabel;
+    }
+
+    public List<ExamResult> getFilteredCandidateResults() {
+        return Collections.unmodifiableList(filteredCandidateResults);
+    }
+
+    public List<ExamResult> getAllCandidateResults() {
+        return Collections.unmodifiableList(allCandidateResults);
     }
 }
