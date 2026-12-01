@@ -3,6 +3,7 @@ package com.qveto.exam;
 import com.qveto.exam.model.*;
 import com.qveto.exam.service.AuthService;
 import com.qveto.exam.service.ExamService;
+import com.qveto.exam.ui.AdminDashboardPanel;
 import com.qveto.exam.ui.AttemptReviewDialog;
 import com.qveto.exam.ui.ExamResultPanel;
 import com.qveto.exam.ui.MainFrame;
@@ -13,6 +14,9 @@ import com.qveto.exam.util.SessionManager;
 
 import javax.swing.*;
 import java.awt.Frame;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
 import java.util.*;
 
 /**
@@ -733,5 +737,122 @@ public class FrontendUITest {
         Assert.assertTrue(inspectDetails.contains("Accurate!"), "Inspection must include pedagogical rationale");
 
         dialog.dispose();
+    }
+
+    public void testAdminDashboardMultiFilterScoreAnalytics() {
+        AuthService authService = new AuthService();
+        ExamService examService = new ExamService();
+        MainFrame frame = new MainFrame();
+        AdminDashboardPanel adminPanel = new AdminDashboardPanel(frame, authService, examService);
+
+        List<ExamResult> dataset = new ArrayList<>();
+        ExamResult r1 = new ExamResult(101, 1, 2, 1, 5, 5, 5, 0, 50.0, 50.0, 100.0, true, new java.sql.Timestamp(System.currentTimeMillis()));
+        r1.setExamTitle("Java Core & Swing Fundamentals");
+        r1.setStudentName("Aarav Patel");
+
+        ExamResult r2 = new ExamResult(102, 2, 3, 1, 5, 5, 3, 2, 30.0, 50.0, 60.0, true, new java.sql.Timestamp(System.currentTimeMillis()));
+        r2.setExamTitle("Java Core & Swing Fundamentals");
+        r2.setStudentName("Diya Sharma");
+
+        ExamResult r3 = new ExamResult(103, 3, 4, 2, 5, 5, 1, 4, 10.0, 50.0, 20.0, false, new java.sql.Timestamp(System.currentTimeMillis()));
+        r3.setExamTitle("Database Management Systems & SQL");
+        r3.setStudentName("Rohan Verma");
+
+        ExamResult r4 = new ExamResult(104, 4, 5, 2, 5, 5, 4, 1, 40.0, 50.0, 80.0, true, new java.sql.Timestamp(System.currentTimeMillis()));
+        r4.setExamTitle("Database Management Systems & SQL");
+        r4.setStudentName("Meera Iyer");
+
+        dataset.add(r1);
+        dataset.add(r2);
+        dataset.add(r3);
+        dataset.add(r4);
+
+        adminPanel.setCandidateResultsForDisplay(dataset);
+
+        // 1. All 4 submissions shown initially
+        Assert.assertEquals(4, adminPanel.getResultsTableModel().getRowCount(), "Initial analytics table must display all 4 submissions");
+        Assert.assertEquals("4 Submissions", adminPanel.getFilteredCountLabel().getText(), "Filtered count label should show 4 Submissions");
+        Assert.assertEquals("65.0%", adminPanel.getAvgPercentageLabel().getText(), "Mean percentage across 100, 60, 20, 80 should be 65.0%");
+        Assert.assertEquals("75.0%", adminPanel.getFilteredPassRateLabel().getText(), "Pass rate (3/4) should be 75.0%");
+        Assert.assertEquals("50.0 / 50.0", adminPanel.getHighestScoreLabel().getText(), "Highest score should be 50.0 / 50.0");
+
+        // 2. Filter by Exam Title
+        adminPanel.getExamFilterCombo().setSelectedItem("Database Management Systems & SQL");
+        Assert.assertEquals(2, adminPanel.getResultsTableModel().getRowCount(), "Exam filter should narrow down to 2 DBMS submissions");
+        Assert.assertEquals("50.0%", adminPanel.getFilteredPassRateLabel().getText(), "DBMS subset pass rate (1/2) should be 50.0%");
+
+        // 3. Combined Filter: Exam + Outcome = Passed Only
+        adminPanel.getOutcomeFilterCombo().setSelectedIndex(1); // Passed Only
+        Assert.assertEquals(1, adminPanel.getResultsTableModel().getRowCount(), "Combined Exam + Passed should yield 1 row (Meera Iyer)");
+        Assert.assertEquals("Meera Iyer", adminPanel.getResultsTableModel().getValueAt(0, 1), "Filtered candidate must be Meera Iyer");
+
+        // 4. Reset filters & test Score Bracket filter (Distinction 80%+)
+        adminPanel.resetResultFilters();
+        Assert.assertEquals(4, adminPanel.getResultsTableModel().getRowCount(), "Resetting filters must restore all 4 rows");
+
+        adminPanel.getScoreRangeCombo().setSelectedIndex(1); // Distinction (80%+)
+        Assert.assertEquals(2, adminPanel.getResultsTableModel().getRowCount(), "Distinction bracket must match 100% (Aarav) and 80% (Meera)");
+        Assert.assertEquals("90.0%", adminPanel.getAvgPercentageLabel().getText(), "Distinction mean percentage should be 90.0%");
+
+        // 5. Score Bracket: Needs Attention (<50%)
+        adminPanel.getScoreRangeCombo().setSelectedIndex(3);
+        Assert.assertEquals(1, adminPanel.getResultsTableModel().getRowCount(), "Needs Attention bracket must match 20% (Rohan)");
+        Assert.assertEquals("Rohan Verma", adminPanel.getResultsTableModel().getValueAt(0, 1), "Candidate must be Rohan Verma");
+
+        // 6. Keyword search filter
+        adminPanel.resetResultFilters();
+        adminPanel.getCandidateSearchField().setText("diya");
+        Assert.assertEquals(1, adminPanel.getResultsTableModel().getRowCount(), "Search 'diya' should return 1 row");
+        Assert.assertEquals("Diya Sharma", adminPanel.getResultsTableModel().getValueAt(0, 1), "Candidate must be Diya Sharma");
+
+        frame.dispose();
+    }
+
+    public void testAdminDashboardCSVExportTrigger() throws Exception {
+        AuthService authService = new AuthService();
+        ExamService examService = new ExamService();
+        MainFrame frame = new MainFrame();
+        AdminDashboardPanel adminPanel = new AdminDashboardPanel(frame, authService, examService);
+
+        Assert.assertNotNull(adminPanel.getExportBtn(), "CSV Export trigger button must be initialized");
+        Assert.assertTrue(adminPanel.getExportBtn().getText().contains("CSV"), "Export button label must mention CSV");
+
+        List<ExamResult> dataset = new ArrayList<>();
+        ExamResult r1 = new ExamResult(201, 1, 2, 1, 5, 5, 5, 0, 50.0, 50.0, 100.0, true, new java.sql.Timestamp(System.currentTimeMillis()));
+        r1.setExamTitle("Java Core & Swing Fundamentals");
+        r1.setStudentName("Aarav Patel");
+
+        ExamResult r2 = new ExamResult(202, 2, 3, 2, 5, 5, 1, 4, 10.0, 50.0, 20.0, false, new java.sql.Timestamp(System.currentTimeMillis()));
+        r2.setExamTitle("Database Management Systems & SQL");
+        r2.setStudentName("Rohan Verma");
+
+        dataset.add(r1);
+        dataset.add(r2);
+        adminPanel.setCandidateResultsForDisplay(dataset);
+
+        // Apply Passed Only filter so only Aarav Patel is in filtered dataset
+        adminPanel.getOutcomeFilterCombo().setSelectedIndex(1);
+        Assert.assertEquals(1, adminPanel.getFilteredCandidateResults().size(), "Only 1 passed result should remain filtered");
+
+        File tempFile = File.createTempFile("admin_filtered_export", ".csv");
+        tempFile.deleteOnExit();
+
+        boolean exported = adminPanel.exportFilteredResultsToCSV(tempFile);
+        Assert.assertTrue(exported, "CSV export of filtered analytics must succeed");
+        Assert.assertTrue(tempFile.exists() && tempFile.length() > 0, "Exported CSV file must be written and non-empty");
+
+        List<String> lines = new ArrayList<>();
+        try (BufferedReader reader = new BufferedReader(new FileReader(tempFile))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                lines.add(line);
+            }
+        }
+
+        Assert.assertEquals(2, lines.size(), "CSV should contain 1 header row + 1 filtered candidate row");
+        Assert.assertTrue(lines.get(0).contains("Candidate Name"), "CSV header must contain Candidate Name");
+        Assert.assertTrue(lines.get(1).contains("Aarav Patel"), "CSV data row must contain filtered candidate Aarav Patel");
+
+        frame.dispose();
     }
 }
