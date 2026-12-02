@@ -47,6 +47,9 @@ public class AdminDashboardPanel extends JPanel {
     // Results & Analytics Management (Day 22)
     private JTable resultsTable;
     private DefaultTableModel resultsTableModel;
+    private UIStyleHelper.TableEmptyStateContainer examsTableContainer;
+    private UIStyleHelper.TableEmptyStateContainer questionsTableContainer;
+    private UIStyleHelper.TableEmptyStateContainer resultsTableContainer;
     private final List<ExamResult> allCandidateResults = new ArrayList<>();
     private final List<ExamResult> filteredCandidateResults = new ArrayList<>();
 
@@ -147,15 +150,25 @@ public class AdminDashboardPanel extends JPanel {
             }
         };
         examsTable = new JTable(examsTableModel);
-        examsTable.setRowHeight(28);
-        examsTable.setFont(AppConstants.FONT_BODY);
-        examsTable.getTableHeader().setFont(AppConstants.FONT_BODY_BOLD);
-        JScrollPane examScroll = new JScrollPane(examsTable);
-        examScroll.setBorder(new LineBorder(AppConstants.COLOR_BORDER, 1));
+        UIStyleHelper.applyModernTableStyling(examsTable);
+        UIStyleHelper.ZebraTableCellRenderer examCenterRenderer = new UIStyleHelper.ZebraTableCellRenderer(JLabel.CENTER);
+        examsTable.getColumnModel().getColumn(0).setCellRenderer(examCenterRenderer);
+        examsTable.getColumnModel().getColumn(2).setCellRenderer(examCenterRenderer);
+        examsTable.getColumnModel().getColumn(3).setCellRenderer(examCenterRenderer);
+        examsTable.getColumnModel().getColumn(4).setCellRenderer(examCenterRenderer);
+        examsTable.getColumnModel().getColumn(5).setCellRenderer(examCenterRenderer);
+        examsTable.getColumnModel().getColumn(6).setCellRenderer(new UIStyleHelper.StatusBadgeCellRenderer());
 
-        JPanel examTab = new JPanel(new BorderLayout(0, 10));
+        examsTableContainer = new UIStyleHelper.TableEmptyStateContainer(
+                examsTable,
+                "📝",
+                "No Examination Papers Configured",
+                "Click '+ Create New Exam' above to author and publish your first assessment."
+        );
+
+        JPanel examTab = new JPanel(new BorderLayout(0, 12));
         examTab.setBackground(Color.WHITE);
-        examTab.setBorder(new EmptyBorder(12, 12, 12, 12));
+        examTab.setBorder(UIStyleHelper.createRoundedCardBorder(14, 14));
 
         JPanel examHeaderPanel = new JPanel(new BorderLayout());
         examHeaderPanel.setOpaque(false);
@@ -202,7 +215,7 @@ public class AdminDashboardPanel extends JPanel {
         examHeaderPanel.add(examActions, BorderLayout.EAST);
 
         examTab.add(examHeaderPanel, BorderLayout.NORTH);
-        examTab.add(examScroll, BorderLayout.CENTER);
+        examTab.add(examsTableContainer, BorderLayout.CENTER);
 
         // Tab 2: Question Bank Table
         String[] questionCols = {"ID", "Subject", "Question Text", "Correct Option", "Marks"};
@@ -213,15 +226,22 @@ public class AdminDashboardPanel extends JPanel {
             }
         };
         questionsTable = new JTable(questionsTableModel);
-        questionsTable.setRowHeight(28);
-        questionsTable.setFont(AppConstants.FONT_BODY);
-        questionsTable.getTableHeader().setFont(AppConstants.FONT_BODY_BOLD);
-        JScrollPane questionScroll = new JScrollPane(questionsTable);
-        questionScroll.setBorder(new LineBorder(AppConstants.COLOR_BORDER, 1));
+        UIStyleHelper.applyModernTableStyling(questionsTable);
+        UIStyleHelper.ZebraTableCellRenderer qCenterRenderer = new UIStyleHelper.ZebraTableCellRenderer(JLabel.CENTER);
+        questionsTable.getColumnModel().getColumn(0).setCellRenderer(qCenterRenderer);
+        questionsTable.getColumnModel().getColumn(3).setCellRenderer(qCenterRenderer);
+        questionsTable.getColumnModel().getColumn(4).setCellRenderer(qCenterRenderer);
 
-        JPanel questionTab = new JPanel(new BorderLayout(0, 10));
+        questionsTableContainer = new UIStyleHelper.TableEmptyStateContainer(
+                questionsTable,
+                "🗂️",
+                "Question Bank is Empty",
+                "Add multiple-choice questions to reuse across timed examination assessments."
+        );
+
+        JPanel questionTab = new JPanel(new BorderLayout(0, 12));
         questionTab.setBackground(Color.WHITE);
-        questionTab.setBorder(new EmptyBorder(12, 12, 12, 12));
+        questionTab.setBorder(UIStyleHelper.createRoundedCardBorder(14, 14));
 
         JPanel questionHeaderPanel = new JPanel(new BorderLayout());
         questionHeaderPanel.setOpaque(false);
@@ -253,7 +273,7 @@ public class AdminDashboardPanel extends JPanel {
         questionHeaderPanel.add(questionActions, BorderLayout.EAST);
 
         questionTab.add(questionHeaderPanel, BorderLayout.NORTH);
-        questionTab.add(questionScroll, BorderLayout.CENTER);
+        questionTab.add(questionsTableContainer, BorderLayout.CENTER);
 
         tabbedPane.addTab("Examination Papers", examTab);
         tabbedPane.addTab("Question Bank", questionTab);
@@ -326,10 +346,7 @@ public class AdminDashboardPanel extends JPanel {
         // 3. Multi-Filter & Search Toolbar
         JPanel filterToolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 4));
         filterToolbar.setBackground(new Color(248, 250, 252));
-        filterToolbar.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(6, 10, 6, 10)
-        ));
+        filterToolbar.setBorder(UIStyleHelper.createRoundedCardBorder(AppConstants.COLOR_BORDER, UIStyleHelper.DEFAULT_INPUT_RADIUS, 6, 10));
 
         JLabel examLbl = new JLabel("Exam:");
         examLbl.setFont(AppConstants.FONT_SMALL);
@@ -407,38 +424,16 @@ public class AdminDashboardPanel extends JPanel {
             public boolean isCellEditable(int r, int c) { return false; }
         };
         resultsTable = new JTable(resultsTableModel);
-        resultsTable.setRowHeight(30);
-        resultsTable.setFont(AppConstants.FONT_BODY);
-        resultsTable.getTableHeader().setFont(AppConstants.FONT_BODY_BOLD);
+        UIStyleHelper.applyModernTableStyling(resultsTable);
         resultsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
-        DefaultTableCellRenderer center = new DefaultTableCellRenderer();
-        center.setHorizontalAlignment(JLabel.CENTER);
+        UIStyleHelper.ZebraTableCellRenderer center = new UIStyleHelper.ZebraTableCellRenderer(JLabel.CENTER);
         resultsTable.getColumnModel().getColumn(0).setCellRenderer(center);
         resultsTable.getColumnModel().getColumn(3).setCellRenderer(center);
         resultsTable.getColumnModel().getColumn(4).setCellRenderer(center);
         resultsTable.getColumnModel().getColumn(5).setCellRenderer(center);
         resultsTable.getColumnModel().getColumn(7).setCellRenderer(center);
-
-        // Outcome colored badge renderer
-        resultsTable.getColumnModel().getColumn(6).setCellRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable tbl, Object value, boolean isSelected,
-                                                           boolean hasFocus, int row, int column) {
-                Component c = super.getTableCellRendererComponent(tbl, value, isSelected, hasFocus, row, column);
-                setHorizontalAlignment(JLabel.CENTER);
-                setFont(new Font("Segoe UI", Font.BOLD, 12));
-                String text = value != null ? value.toString() : "";
-                if (text.contains("PASSED")) {
-                    setForeground(new Color(5, 150, 105));
-                } else if (text.contains("FAILED")) {
-                    setForeground(new Color(220, 38, 38));
-                } else {
-                    setForeground(AppConstants.COLOR_TEXT_PRIMARY);
-                }
-                return c;
-            }
-        });
+        resultsTable.getColumnModel().getColumn(6).setCellRenderer(new UIStyleHelper.StatusBadgeCellRenderer());
 
         // Double-click row listener to inspect submission
         resultsTable.addMouseListener(new MouseAdapter() {
@@ -450,9 +445,13 @@ public class AdminDashboardPanel extends JPanel {
             }
         });
 
-        JScrollPane scroll = new JScrollPane(resultsTable);
-        scroll.setBorder(new LineBorder(AppConstants.COLOR_BORDER, 1));
-        tab.add(scroll, BorderLayout.CENTER);
+        resultsTableContainer = new UIStyleHelper.TableEmptyStateContainer(
+                resultsTable,
+                "📊",
+                "No Matching Candidate Submissions",
+                "Try clearing active filters or wait for candidates to complete an examination."
+        );
+        tab.add(resultsTableContainer, BorderLayout.CENTER);
 
         // 5. Status Footer Bar
         JPanel footerBar = new JPanel(new BorderLayout());
@@ -477,10 +476,7 @@ public class AdminDashboardPanel extends JPanel {
     private JPanel createAnalyticsMiniCard(String title, JLabel valueLabel, Color accentColor) {
         JPanel card = new JPanel(new GridLayout(2, 1, 0, 2));
         card.setBackground(new Color(249, 250, 251));
-        card.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(8, 12, 8, 12)
-        ));
+        card.setBorder(UIStyleHelper.createRoundedCardBorder(AppConstants.COLOR_BORDER, UIStyleHelper.DEFAULT_INPUT_RADIUS, 8, 12));
 
         JLabel tLbl = new JLabel(title, JLabel.CENTER);
         tLbl.setFont(AppConstants.FONT_SMALL);
@@ -583,6 +579,9 @@ public class AdminDashboardPanel extends JPanel {
         }
 
         updateFilteredAnalyticsMetrics();
+        if (resultsTableContainer != null) {
+            resultsTableContainer.syncVisibility();
+        }
     }
 
     private void updateFilteredAnalyticsMetrics() {
@@ -704,10 +703,7 @@ public class AdminDashboardPanel extends JPanel {
     private JPanel createMetricCard(String title, JLabel valueLabel, Color accentColor) {
         JPanel card = new JPanel(new BorderLayout());
         card.setBackground(Color.WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(16, 20, 16, 20)
-        ));
+        card.setBorder(UIStyleHelper.createRoundedCardBorder(16, 20));
 
         JLabel titleLbl = new JLabel(title);
         titleLbl.setFont(AppConstants.FONT_SMALL);
@@ -757,6 +753,9 @@ public class AdminDashboardPanel extends JPanel {
             });
         }
         totalQuestionsLabel.setText(String.valueOf(bankQuestions.size()));
+
+        if (examsTableContainer != null) examsTableContainer.syncVisibility();
+        if (questionsTableContainer != null) questionsTableContainer.syncVisibility();
 
         // Refresh Results & Reports
         List<ExamResult> results = examService.getAllCandidateResults();
@@ -833,5 +832,17 @@ public class AdminDashboardPanel extends JPanel {
 
     public List<ExamResult> getAllCandidateResults() {
         return Collections.unmodifiableList(allCandidateResults);
+    }
+
+    public UIStyleHelper.TableEmptyStateContainer getResultsTableContainer() {
+        return resultsTableContainer;
+    }
+
+    public UIStyleHelper.TableEmptyStateContainer getExamsTableContainer() {
+        return examsTableContainer;
+    }
+
+    public UIStyleHelper.TableEmptyStateContainer getQuestionsTableContainer() {
+        return questionsTableContainer;
     }
 }

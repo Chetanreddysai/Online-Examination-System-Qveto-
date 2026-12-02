@@ -37,10 +37,7 @@ public class RegisterPanel extends JPanel {
         JPanel card = new JPanel();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setBackground(AppConstants.COLOR_CARD_BG);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(28, 40, 28, 40)
-        ));
+        card.setBorder(UIStyleHelper.createRoundedCardBorder(28, 40));
         card.setPreferredSize(new Dimension(480, 620));
         card.setMaximumSize(new Dimension(480, 620));
 
@@ -146,10 +143,7 @@ public class RegisterPanel extends JPanel {
         field.setFont(AppConstants.FONT_BODY);
         field.setPreferredSize(new Dimension(400, 36));
         field.setMaximumSize(new Dimension(400, 36));
-        field.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1),
-                new EmptyBorder(4, 8, 4, 8)
-        ));
+        field.setBorder(UIStyleHelper.createRoundedInputBorder());
         return field;
     }
 
@@ -158,10 +152,7 @@ public class RegisterPanel extends JPanel {
         field.setFont(AppConstants.FONT_BODY);
         field.setPreferredSize(new Dimension(400, 36));
         field.setMaximumSize(new Dimension(400, 36));
-        field.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1),
-                new EmptyBorder(4, 8, 4, 8)
-        ));
+        field.setBorder(UIStyleHelper.createRoundedInputBorder());
         return field;
     }
 

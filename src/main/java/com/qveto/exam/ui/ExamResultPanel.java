@@ -46,6 +46,7 @@ public class ExamResultPanel extends JPanel {
     // Day 20 Review Table & Inspector Controls
     private JTable reviewTable;
     private DefaultTableModel reviewTableModel;
+    private UIStyleHelper.TableEmptyStateContainer reviewTableContainer;
     private JComboBox<String> filterComboBox;
     private JTextField searchField;
     private JLabel filterStatusLabel;
@@ -150,10 +151,7 @@ public class ExamResultPanel extends JPanel {
         // Progress Bar Gauge for Passing Threshold
         JPanel progressCard = new JPanel(new BorderLayout(10, 4));
         progressCard.setBackground(Color.WHITE);
-        progressCard.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(10, 16, 10, 16)
-        ));
+        progressCard.setBorder(UIStyleHelper.createRoundedCardBorder(10, 16));
 
         JLabel progressTitle = new JLabel("Passing Threshold Gauge:");
         progressTitle.setFont(AppConstants.FONT_SMALL);
@@ -181,10 +179,7 @@ public class ExamResultPanel extends JPanel {
         // 2. Question-by-Question Review Panel
         JPanel reviewPanel = new JPanel(new BorderLayout(0, 10));
         reviewPanel.setBackground(Color.WHITE);
-        reviewPanel.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(16, 16, 16, 16)
-        ));
+        reviewPanel.setBorder(UIStyleHelper.createRoundedCardBorder(16, 16));
 
         // Header + Filtering Controls Toolbar
         JPanel reviewHeaderPanel = new JPanel(new BorderLayout(12, 10));
@@ -280,9 +275,7 @@ public class ExamResultPanel extends JPanel {
             }
         };
         reviewTable = new JTable(reviewTableModel);
-        reviewTable.setRowHeight(32);
-        reviewTable.setFont(AppConstants.FONT_BODY);
-        reviewTable.getTableHeader().setFont(AppConstants.FONT_BODY_BOLD);
+        UIStyleHelper.applyModernTableStyling(reviewTable);
         reviewTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         // Custom column widths
@@ -293,20 +286,18 @@ public class ExamResultPanel extends JPanel {
         reviewTable.getColumnModel().getColumn(4).setPreferredWidth(110);
         reviewTable.getColumnModel().getColumn(5).setPreferredWidth(75);
 
-        // Center align Q#, choices, and marks
-        DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer();
-        centerRenderer.setHorizontalAlignment(JLabel.CENTER);
+        // Center align Q#, choices, and marks with zebra striping
+        UIStyleHelper.ZebraTableCellRenderer centerRenderer = new UIStyleHelper.ZebraTableCellRenderer(JLabel.CENTER);
         reviewTable.getColumnModel().getColumn(0).setCellRenderer(centerRenderer);
         reviewTable.getColumnModel().getColumn(2).setCellRenderer(centerRenderer);
         reviewTable.getColumnModel().getColumn(5).setCellRenderer(centerRenderer);
 
         // Correct Answer column custom renderer (masks key if protection enabled)
-        reviewTable.getColumnModel().getColumn(3).setCellRenderer(new DefaultTableCellRenderer() {
+        reviewTable.getColumnModel().getColumn(3).setCellRenderer(new UIStyleHelper.ZebraTableCellRenderer(JLabel.CENTER) {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                            boolean hasFocus, int row, int column) {
                 Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                setHorizontalAlignment(JLabel.CENTER);
                 if (!answerKeysRevealed) {
                     setFont(new Font("Segoe UI", Font.ITALIC, 11));
                     if (!isSelected) {
@@ -314,35 +305,13 @@ public class ExamResultPanel extends JPanel {
                     }
                 } else {
                     setFont(AppConstants.FONT_BODY);
-                    if (!isSelected) {
-                        setForeground(AppConstants.COLOR_TEXT_PRIMARY);
-                    }
                 }
                 return c;
             }
         });
 
         // Outcome column custom colored renderer
-        reviewTable.getColumnModel().getColumn(4).setCellRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
-                                                           boolean hasFocus, int row, int column) {
-                Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                setHorizontalAlignment(JLabel.CENTER);
-                setFont(new Font("Segoe UI", Font.BOLD, 12));
-                String text = value != null ? value.toString() : "";
-                if (text.contains("Correct")) {
-                    setForeground(new Color(5, 150, 105)); // Green
-                } else if (text.contains("Incorrect")) {
-                    setForeground(new Color(220, 38, 38)); // Red
-                } else if (text.contains("Protected") || text.contains("Pending")) {
-                    setForeground(new Color(180, 83, 9)); // Amber
-                } else {
-                    setForeground(new Color(107, 114, 128)); // Muted
-                }
-                return c;
-            }
-        });
+        reviewTable.getColumnModel().getColumn(4).setCellRenderer(new UIStyleHelper.StatusBadgeCellRenderer());
 
         // Row Selection listener for Inspect button
         reviewTable.getSelectionModel().addListSelectionListener(e -> {
@@ -361,8 +330,12 @@ public class ExamResultPanel extends JPanel {
             }
         });
 
-        JScrollPane scroll = new JScrollPane(reviewTable);
-        scroll.setBorder(new LineBorder(AppConstants.COLOR_BORDER, 1));
+        reviewTableContainer = new UIStyleHelper.TableEmptyStateContainer(
+                reviewTable,
+                "🔍",
+                "No Questions Match Selected Filter",
+                "Switch the outcome filter or clear the search keyword to inspect all questions."
+        );
 
         // Bottom status and instructions bar
         JPanel bottomBar = new JPanel(new BorderLayout());
@@ -381,7 +354,7 @@ public class ExamResultPanel extends JPanel {
         bottomBar.add(hintLabel, BorderLayout.EAST);
 
         reviewPanel.add(reviewHeaderPanel, BorderLayout.NORTH);
-        reviewPanel.add(scroll, BorderLayout.CENTER);
+        reviewPanel.add(reviewTableContainer, BorderLayout.CENTER);
         reviewPanel.add(bottomBar, BorderLayout.SOUTH);
 
         contentPanel.add(reviewPanel, BorderLayout.CENTER);
@@ -391,10 +364,7 @@ public class ExamResultPanel extends JPanel {
     private JPanel createMetricCard(String title, JLabel valueLabel, Color accentColor, String subtitle) {
         JPanel card = new JPanel(new BorderLayout(0, 4));
         card.setBackground(Color.WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(12, 16, 12, 16)
-        ));
+        card.setBorder(UIStyleHelper.createRoundedCardBorder(12, 16));
 
         JLabel titleLbl = new JLabel(title);
         titleLbl.setFont(AppConstants.FONT_SMALL);
@@ -565,6 +535,9 @@ public class ExamResultPanel extends JPanel {
             if (inspectBtn != null) {
                 inspectBtn.setEnabled(false);
             }
+            if (reviewTableContainer != null) {
+                reviewTableContainer.syncVisibility();
+            }
             return;
         }
 
@@ -639,6 +612,9 @@ public class ExamResultPanel extends JPanel {
 
         if (inspectBtn != null) {
             inspectBtn.setEnabled(reviewTable.getSelectedRow() != -1);
+        }
+        if (reviewTableContainer != null) {
+            reviewTableContainer.syncVisibility();
         }
     }
 
@@ -1044,5 +1020,9 @@ public class ExamResultPanel extends JPanel {
 
     public Map<Integer, String> getLastSelectedAnswers() {
         return lastSelectedAnswers;
+    }
+
+    public UIStyleHelper.TableEmptyStateContainer getReviewTableContainer() {
+        return reviewTableContainer;
     }
 }

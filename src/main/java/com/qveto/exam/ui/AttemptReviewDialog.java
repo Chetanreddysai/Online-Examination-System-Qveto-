@@ -34,6 +34,7 @@ public class AttemptReviewDialog extends JDialog {
 
     private JTable table;
     private DefaultTableModel model;
+    private UIStyleHelper.TableEmptyStateContainer reviewTableContainer;
     private JComboBox<String> filterComboBox;
     private JTextField searchField;
     private JLabel filterStatusLabel;
@@ -143,10 +144,7 @@ public class AttemptReviewDialog extends JDialog {
         // Progress threshold gauge
         JPanel progressCard = new JPanel(new BorderLayout(10, 0));
         progressCard.setBackground(Color.WHITE);
-        progressCard.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(8, 14, 8, 14)
-        ));
+        progressCard.setBorder(UIStyleHelper.createRoundedCardBorder(8, 14));
 
         JLabel progressLabel = new JLabel("Performance Gauge:");
         progressLabel.setFont(AppConstants.FONT_SMALL);
@@ -173,10 +171,7 @@ public class AttemptReviewDialog extends JDialog {
         // 3. Question Review Table Panel
         JPanel reviewPanel = new JPanel(new BorderLayout(0, 8));
         reviewPanel.setBackground(Color.WHITE);
-        reviewPanel.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(14, 14, 14, 14)
-        ));
+        reviewPanel.setBorder(UIStyleHelper.createRoundedCardBorder(14, 14));
 
         // Filtering & Search Toolbar
         JPanel toolbar = new JPanel(new BorderLayout(10, 0));
@@ -238,9 +233,7 @@ public class AttemptReviewDialog extends JDialog {
         };
 
         table = new JTable(model);
-        table.setRowHeight(30);
-        table.setFont(AppConstants.FONT_BODY);
-        table.getTableHeader().setFont(AppConstants.FONT_BODY_BOLD);
+        UIStyleHelper.applyModernTableStyling(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         table.getColumnModel().getColumn(0).setPreferredWidth(45);
@@ -250,32 +243,12 @@ public class AttemptReviewDialog extends JDialog {
         table.getColumnModel().getColumn(4).setPreferredWidth(100);
         table.getColumnModel().getColumn(5).setPreferredWidth(70);
 
-        DefaultTableCellRenderer center = new DefaultTableCellRenderer();
-        center.setHorizontalAlignment(JLabel.CENTER);
+        UIStyleHelper.ZebraTableCellRenderer center = new UIStyleHelper.ZebraTableCellRenderer(JLabel.CENTER);
         table.getColumnModel().getColumn(0).setCellRenderer(center);
         table.getColumnModel().getColumn(2).setCellRenderer(center);
         table.getColumnModel().getColumn(3).setCellRenderer(center);
         table.getColumnModel().getColumn(5).setCellRenderer(center);
-
-        // Outcome column colored renderer
-        table.getColumnModel().getColumn(4).setCellRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable tbl, Object value, boolean isSelected,
-                                                           boolean hasFocus, int row, int column) {
-                Component c = super.getTableCellRendererComponent(tbl, value, isSelected, hasFocus, row, column);
-                setHorizontalAlignment(JLabel.CENTER);
-                setFont(new Font("Segoe UI", Font.BOLD, 12));
-                String text = value != null ? value.toString() : "";
-                if (text.contains("Correct")) {
-                    setForeground(new Color(5, 150, 105)); // Green
-                } else if (text.contains("Incorrect")) {
-                    setForeground(new Color(220, 38, 38)); // Red
-                } else {
-                    setForeground(new Color(107, 114, 128)); // Gray
-                }
-                return c;
-            }
-        });
+        table.getColumnModel().getColumn(4).setCellRenderer(new UIStyleHelper.StatusBadgeCellRenderer());
 
         // Row Selection listener for Inspect button
         table.getSelectionModel().addListSelectionListener(e -> {
@@ -294,9 +267,13 @@ public class AttemptReviewDialog extends JDialog {
             }
         });
 
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(new LineBorder(AppConstants.COLOR_BORDER, 1));
-        reviewPanel.add(scroll, BorderLayout.CENTER);
+        reviewTableContainer = new UIStyleHelper.TableEmptyStateContainer(
+                table,
+                "🔍",
+                "No Questions Match Selected Filter",
+                "Try resetting the outcome filter or clearing your search query."
+        );
+        reviewPanel.add(reviewTableContainer, BorderLayout.CENTER);
 
         // Status footer
         JPanel tableFooter = new JPanel(new BorderLayout());
@@ -344,10 +321,7 @@ public class AttemptReviewDialog extends JDialog {
     private JPanel createMiniCard(String title, String val, Color accentColor) {
         JPanel p = new JPanel(new GridLayout(2, 1, 0, 3));
         p.setBackground(Color.WHITE);
-        p.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(8, 12, 8, 12)
-        ));
+        p.setBorder(UIStyleHelper.createRoundedCardBorder(AppConstants.COLOR_BORDER, UIStyleHelper.DEFAULT_INPUT_RADIUS, 8, 12));
 
         JLabel tLbl = new JLabel(title);
         tLbl.setFont(AppConstants.FONT_SMALL);
@@ -374,6 +348,7 @@ public class AttemptReviewDialog extends JDialog {
         if (questions == null || questions.isEmpty()) {
             if (filterStatusLabel != null) filterStatusLabel.setText("Showing 0 of 0 questions");
             if (inspectBtn != null) inspectBtn.setEnabled(false);
+            if (reviewTableContainer != null) reviewTableContainer.syncVisibility();
             return;
         }
 
@@ -434,6 +409,9 @@ public class AttemptReviewDialog extends JDialog {
 
         if (inspectBtn != null) {
             inspectBtn.setEnabled(table.getSelectedRow() != -1);
+        }
+        if (reviewTableContainer != null) {
+            reviewTableContainer.syncVisibility();
         }
     }
 
@@ -774,5 +752,9 @@ public class AttemptReviewDialog extends JDialog {
 
     public List<Integer> getDisplayedQuestionIndices() {
         return Collections.unmodifiableList(displayedQuestionIndices);
+    }
+
+    public UIStyleHelper.TableEmptyStateContainer getReviewTableContainer() {
+        return reviewTableContainer;
     }
 }

@@ -43,10 +43,7 @@ public class LoginPanel extends JPanel {
         JPanel card = new JPanel();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setBackground(AppConstants.COLOR_CARD_BG);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(32, 40, 32, 40)
-        ));
+        card.setBorder(UIStyleHelper.createRoundedCardBorder(32, 40));
         card.setPreferredSize(new Dimension(460, 560));
         card.setMaximumSize(new Dimension(460, 560));
 
@@ -77,10 +74,7 @@ public class LoginPanel extends JPanel {
         emailField.setFont(AppConstants.FONT_BODY);
         emailField.setPreferredSize(new Dimension(380, 38));
         emailField.setMaximumSize(new Dimension(380, 38));
-        emailField.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1),
-                new EmptyBorder(5, 10, 5, 10)
-        ));
+        emailField.setBorder(UIStyleHelper.createRoundedInputBorder());
 
         // Password Field
         JLabel passwordLabel = new JLabel("Password");
@@ -92,10 +86,7 @@ public class LoginPanel extends JPanel {
         passwordField.setFont(AppConstants.FONT_BODY);
         passwordField.setPreferredSize(new Dimension(380, 38));
         passwordField.setMaximumSize(new Dimension(380, 38));
-        passwordField.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1),
-                new EmptyBorder(5, 10, 5, 10)
-        ));
+        passwordField.setBorder(UIStyleHelper.createRoundedInputBorder());
 
         // Enter key submits login
         KeyAdapter enterSubmit = new KeyAdapter() {

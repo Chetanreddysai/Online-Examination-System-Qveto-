@@ -37,12 +37,14 @@ public class StudentDashboardPanel extends JPanel {
     private JLabel studentEmailLabel;
     private JTable examsTable;
     private DefaultTableModel examsTableModel;
+    private UIStyleHelper.TableEmptyStateContainer examsTableContainer;
     private JTextField examSearchField;
     private final List<Exam> cachedAvailableExams = new ArrayList<>();
 
     // Assessment History
     private JTable historyTable;
     private DefaultTableModel historyTableModel;
+    private UIStyleHelper.TableEmptyStateContainer historyTableContainer;
     private JTextField historySearchField;
     private JComboBox<String> historyFilterComboBox;
     private JLabel historyCountLabel;
@@ -108,10 +110,7 @@ public class StudentDashboardPanel extends JPanel {
         // Welcome / Profile Banner
         JPanel bannerPanel = new JPanel(new BorderLayout());
         bannerPanel.setBackground(Color.WHITE);
-        bannerPanel.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(16, 20, 16, 20)
-        ));
+        bannerPanel.setBorder(UIStyleHelper.createRoundedCardBorder(16, 20));
 
         JPanel bannerText = new JPanel(new GridLayout(2, 1, 0, 4));
         bannerText.setOpaque(false);
@@ -136,10 +135,7 @@ public class StudentDashboardPanel extends JPanel {
         // Left Panel: Available Exams
         JPanel examsPanel = new JPanel(new BorderLayout(0, 10));
         examsPanel.setBackground(Color.WHITE);
-        examsPanel.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(16, 16, 16, 16)
-        ));
+        examsPanel.setBorder(UIStyleHelper.createRoundedCardBorder(16, 16));
 
         JLabel examsHeader = new JLabel("Available Assessments");
         examsHeader.setFont(AppConstants.FONT_HEADER);
@@ -153,11 +149,19 @@ public class StudentDashboardPanel extends JPanel {
             }
         };
         examsTable = new JTable(examsTableModel);
-        examsTable.setRowHeight(28);
-        examsTable.setFont(AppConstants.FONT_BODY);
-        examsTable.getTableHeader().setFont(AppConstants.FONT_BODY_BOLD);
-        JScrollPane scroll = new JScrollPane(examsTable);
-        scroll.setBorder(new LineBorder(AppConstants.COLOR_BORDER, 1));
+        UIStyleHelper.applyModernTableStyling(examsTable);
+        UIStyleHelper.ZebraTableCellRenderer examCenter = new UIStyleHelper.ZebraTableCellRenderer(JLabel.CENTER);
+        examsTable.getColumnModel().getColumn(0).setCellRenderer(examCenter);
+        examsTable.getColumnModel().getColumn(2).setCellRenderer(examCenter);
+        examsTable.getColumnModel().getColumn(3).setCellRenderer(examCenter);
+        examsTable.getColumnModel().getColumn(4).setCellRenderer(examCenter);
+
+        examsTableContainer = new UIStyleHelper.TableEmptyStateContainer(
+                examsTable,
+                "📚",
+                "No Matching Examinations Found",
+                "Try clearing your search filter or check back once instructors publish new tests."
+        );
 
         JPanel examBtnRow = new JPanel(new GridLayout(1, 2, 8, 0));
         examBtnRow.setOpaque(false);
@@ -237,7 +241,7 @@ public class StudentDashboardPanel extends JPanel {
         JPanel tableArea = new JPanel(new BorderLayout(0, 8));
         tableArea.setOpaque(false);
         tableArea.add(filterToolbar, BorderLayout.NORTH);
-        tableArea.add(scroll, BorderLayout.CENTER);
+        tableArea.add(examsTableContainer, BorderLayout.CENTER);
 
         examsPanel.add(examsHeader, BorderLayout.NORTH);
         examsPanel.add(tableArea, BorderLayout.CENTER);
@@ -246,10 +250,7 @@ public class StudentDashboardPanel extends JPanel {
         // Right Panel: Instructions
         JPanel instructionsPanel = new JPanel(new BorderLayout(0, 10));
         instructionsPanel.setBackground(Color.WHITE);
-        instructionsPanel.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(16, 16, 16, 16)
-        ));
+        instructionsPanel.setBorder(UIStyleHelper.createRoundedCardBorder(16, 16));
 
         JLabel instructionsHeader = new JLabel("Examination Guidelines & Policy");
         instructionsHeader.setFont(AppConstants.FONT_HEADER);
@@ -296,10 +297,7 @@ public class StudentDashboardPanel extends JPanel {
     private JPanel createHistoryPanel() {
         JPanel panel = new JPanel(new BorderLayout(0, 10));
         panel.setBackground(Color.WHITE);
-        panel.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1, true),
-                new EmptyBorder(16, 16, 16, 16)
-        ));
+        panel.setBorder(UIStyleHelper.createRoundedCardBorder(16, 16));
 
         // Header toolbar
         JPanel headerPanel = new JPanel(new BorderLayout(12, 8));
@@ -388,38 +386,16 @@ public class StudentDashboardPanel extends JPanel {
             public boolean isCellEditable(int r, int c) { return false; }
         };
         historyTable = new JTable(historyTableModel);
-        historyTable.setRowHeight(30);
-        historyTable.setFont(AppConstants.FONT_BODY);
-        historyTable.getTableHeader().setFont(AppConstants.FONT_BODY_BOLD);
+        UIStyleHelper.applyModernTableStyling(historyTable);
         historyTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
-        DefaultTableCellRenderer center = new DefaultTableCellRenderer();
-        center.setHorizontalAlignment(JLabel.CENTER);
+        UIStyleHelper.ZebraTableCellRenderer center = new UIStyleHelper.ZebraTableCellRenderer(JLabel.CENTER);
         historyTable.getColumnModel().getColumn(0).setCellRenderer(center);
         historyTable.getColumnModel().getColumn(2).setCellRenderer(center);
         historyTable.getColumnModel().getColumn(3).setCellRenderer(center);
         historyTable.getColumnModel().getColumn(4).setCellRenderer(center);
         historyTable.getColumnModel().getColumn(6).setCellRenderer(center);
-
-        // Outcome custom colored renderer
-        historyTable.getColumnModel().getColumn(5).setCellRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable tbl, Object value, boolean isSelected,
-                                                           boolean hasFocus, int row, int column) {
-                Component c = super.getTableCellRendererComponent(tbl, value, isSelected, hasFocus, row, column);
-                setHorizontalAlignment(JLabel.CENTER);
-                setFont(new Font("Segoe UI", Font.BOLD, 12));
-                String text = value != null ? value.toString() : "";
-                if (text.contains("PASSED")) {
-                    setForeground(new Color(5, 150, 105));
-                } else if (text.contains("FAILED")) {
-                    setForeground(new Color(220, 38, 38));
-                } else {
-                    setForeground(AppConstants.COLOR_TEXT_PRIMARY);
-                }
-                return c;
-            }
-        });
+        historyTable.getColumnModel().getColumn(5).setCellRenderer(new UIStyleHelper.StatusBadgeCellRenderer());
 
         // Double-click row listener to inspect attempt review dialog
         historyTable.addMouseListener(new MouseAdapter() {
@@ -431,8 +407,12 @@ public class StudentDashboardPanel extends JPanel {
             }
         });
 
-        JScrollPane scroll = new JScrollPane(historyTable);
-        scroll.setBorder(new LineBorder(AppConstants.COLOR_BORDER, 1));
+        historyTableContainer = new UIStyleHelper.TableEmptyStateContainer(
+                historyTable,
+                "📋",
+                "No Assessment Attempts Recorded",
+                "Completed examinations matching your active filters will appear here."
+        );
 
         // Footer status bar
         JPanel footerBar = new JPanel(new BorderLayout());
@@ -450,7 +430,7 @@ public class StudentDashboardPanel extends JPanel {
         footerBar.add(historyCountLabel, BorderLayout.WEST);
         footerBar.add(doubleClickTip, BorderLayout.EAST);
 
-        panel.add(scroll, BorderLayout.CENTER);
+        panel.add(historyTableContainer, BorderLayout.CENTER);
         panel.add(footerBar, BorderLayout.SOUTH);
 
         return panel;
@@ -543,6 +523,9 @@ public class StudentDashboardPanel extends JPanel {
             historyCountLabel.setText(String.format("Showing %d of %d recorded attempts (Filter: %s)",
                     historyTableModel.getRowCount(), currentStudentHistory.size(), filter));
         }
+        if (historyTableContainer != null) {
+            historyTableContainer.syncVisibility();
+        }
     }
 
     /**
@@ -564,6 +547,9 @@ public class StudentDashboardPanel extends JPanel {
                         ex.getTotalMarks() + " pts"
                 });
             }
+        }
+        if (examsTableContainer != null) {
+            examsTableContainer.syncVisibility();
         }
     }
 
@@ -605,5 +591,13 @@ public class StudentDashboardPanel extends JPanel {
 
     public List<Integer> getDisplayedHistoryIndices() {
         return Collections.unmodifiableList(displayedHistoryIndices);
+    }
+
+    public UIStyleHelper.TableEmptyStateContainer getExamsTableContainer() {
+        return examsTableContainer;
+    }
+
+    public UIStyleHelper.TableEmptyStateContainer getHistoryTableContainer() {
+        return historyTableContainer;
     }
 }
