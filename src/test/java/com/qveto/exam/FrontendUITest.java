@@ -9,10 +9,14 @@ import com.qveto.exam.ui.ExamResultPanel;
 import com.qveto.exam.ui.MainFrame;
 import com.qveto.exam.ui.StudentDashboardPanel;
 import com.qveto.exam.ui.TimedExamPanel;
+import com.qveto.exam.ui.UIStyleHelper;
 import com.qveto.exam.util.AppConstants;
 import com.qveto.exam.util.SessionManager;
 
 import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.Frame;
 import java.io.BufferedReader;
 import java.io.File;
@@ -853,6 +857,96 @@ public class FrontendUITest {
         Assert.assertTrue(lines.get(0).contains("Candidate Name"), "CSV header must contain Candidate Name");
         Assert.assertTrue(lines.get(1).contains("Aarav Patel"), "CSV data row must contain filtered candidate Aarav Patel");
 
+        frame.dispose();
+    }
+
+    public void testUIStyleHelperRoundedBordersAndRenderers() {
+        // 1. RoundedBorder radius and insets verification
+        UIStyleHelper.RoundedBorder border = new UIStyleHelper.RoundedBorder(AppConstants.COLOR_PRIMARY, 14, 2);
+        Assert.assertEquals(14, border.getRadius(), "RoundedBorder should preserve configured radius");
+        Assert.assertEquals(AppConstants.COLOR_PRIMARY, border.getBorderColor(), "RoundedBorder should preserve border color");
+        Assert.assertTrue(border.getBorderInsets(new JPanel()).top >= 2, "Insets should reflect border padding");
+
+        // 2. Modern table styling + Zebra striping renderer
+        DefaultTableModel model = new DefaultTableModel(new Object[]{"ID", "Outcome"}, 0);
+        model.addRow(new Object[]{1, "✔ PASSED"});
+        model.addRow(new Object[]{2, "✘ FAILED"});
+        model.addRow(new Object[]{3, "🔒 Protected"});
+
+        JTable table = new JTable(model);
+        UIStyleHelper.applyModernTableStyling(table);
+        Assert.assertTrue(table.getRowHeight() >= 32, "Modern table styling should set comfortable 32px+ row height");
+        Assert.assertFalse(table.getShowVerticalLines(), "Vertical grid lines should be hidden for clean UI");
+
+        UIStyleHelper.ZebraTableCellRenderer zebra = new UIStyleHelper.ZebraTableCellRenderer(JLabel.CENTER);
+        Component evenRow = zebra.getTableCellRendererComponent(table, "1", false, false, 0, 0);
+        Color evenBg = evenRow.getBackground();
+        Component oddRow = zebra.getTableCellRendererComponent(table, "2", false, false, 1, 0);
+        Color oddBg = oddRow.getBackground();
+        Assert.assertEquals(Color.WHITE, evenBg, "Even row background must be crisp white");
+        Assert.assertEquals(new Color(249, 250, 251), oddBg, "Odd row background must apply subtle zebra tint");
+
+        // 3. Semantic StatusBadgeCellRenderer colors
+        UIStyleHelper.StatusBadgeCellRenderer badgeRenderer = new UIStyleHelper.StatusBadgeCellRenderer();
+        Color passFg = badgeRenderer.getTableCellRendererComponent(table, "✔ PASSED", false, false, 0, 1).getForeground();
+        Color failFg = badgeRenderer.getTableCellRendererComponent(table, "✘ FAILED", false, false, 1, 1).getForeground();
+        Color lockFg = badgeRenderer.getTableCellRendererComponent(table, "🔒 Protected", false, false, 2, 1).getForeground();
+
+        Assert.assertEquals(new Color(5, 150, 105), passFg, "PASSED status must render green");
+        Assert.assertEquals(new Color(220, 38, 38), failFg, "FAILED status must render crimson red");
+        Assert.assertEquals(new Color(180, 83, 9), lockFg, "Protected status must render amber");
+    }
+
+    public void testEmptyStatePlaceholdersOnZeroRowFilters() {
+        AuthService authService = new AuthService();
+        ExamService examService = new ExamService();
+        MainFrame frame = new MainFrame();
+
+        // 1. StudentDashboardPanel available exams empty-state switching
+        StudentDashboardPanel studentPanel = new StudentDashboardPanel(frame, authService, examService);
+        studentPanel.refreshData();
+        Assert.assertFalse(studentPanel.getExamsTableContainer().isShowingEmptyState(), "Non-empty catalog must show table");
+
+        studentPanel.getExamSearchField().setText("NoSuchExamMatchingXYZ");
+        studentPanel.filterExamsTable();
+        Assert.assertTrue(studentPanel.getExamsTableContainer().isShowingEmptyState(), "Zero matching exams must show empty placeholder");
+
+        studentPanel.getExamSearchField().setText("");
+        studentPanel.filterExamsTable();
+        Assert.assertFalse(studentPanel.getExamsTableContainer().isShowingEmptyState(), "Clearing search must restore exam table");
+
+        // 2. AdminDashboardPanel results empty-state switching
+        AdminDashboardPanel adminPanel = new AdminDashboardPanel(frame, authService, examService);
+        adminPanel.refreshData();
+        Assert.assertFalse(adminPanel.getResultsTableContainer().isShowingEmptyState(), "Seeded admin results must display table");
+
+        adminPanel.getCandidateSearchField().setText("NonExistentCandidateXYZ99");
+        Assert.assertTrue(adminPanel.getResultsTableContainer().isShowingEmptyState(), "Zero matching submissions must display empty placeholder");
+
+        adminPanel.resetResultFilters();
+        Assert.assertFalse(adminPanel.getResultsTableContainer().isShowingEmptyState(), "Resetting filters must restore candidate results table");
+
+        // 3. ExamResultPanel & AttemptReviewDialog empty-state switching
+        ExamResultPanel resultPanel = new ExamResultPanel(frame);
+        Assert.assertTrue(resultPanel.getReviewTableContainer().isShowingEmptyState(), "Uninitialized result panel should show empty placeholder");
+
+        Exam sampleExam = new Exam(1, "Polish Check", "Desc", 30, 1, 10.0, 50.0, true);
+        List<Question> qs = Collections.singletonList(new Question(501, "UI", "Is Swing EDT single-threaded?", "Yes", "No", "Maybe", "None", "A", 10.0));
+        ExamResult res = new ExamResult(99, 999, 2, 1, 1, 1, 1, 0, 10.0, 10.0, 100.0, true, new java.sql.Timestamp(System.currentTimeMillis()));
+        Map<Integer, String> ans = Collections.singletonMap(501, "A");
+
+        resultPanel.displayResult(res, sampleExam, qs, ans);
+        Assert.assertFalse(resultPanel.getReviewTableContainer().isShowingEmptyState(), "Populated result panel must show review table");
+
+        resultPanel.getSearchField().setText("NoMatchingKeyword");
+        Assert.assertTrue(resultPanel.getReviewTableContainer().isShowingEmptyState(), "Zero matching questions must toggle empty placeholder");
+
+        AttemptReviewDialog dialog = new AttemptReviewDialog((Frame) null, res, qs, ans);
+        Assert.assertFalse(dialog.getReviewTableContainer().isShowingEmptyState(), "Populated review dialog must show table");
+        dialog.getSearchField().setText("NoMatchingKeyword");
+        Assert.assertTrue(dialog.getReviewTableContainer().isShowingEmptyState(), "Zero matching dialog rows must show empty placeholder");
+
+        dialog.dispose();
         frame.dispose();
     }
 }
