@@ -100,6 +100,9 @@ public class MainFrame extends JFrame {
      * Navigates to a specific card panel by name.
      */
     public void showCard(String cardName) {
+        if (cardName == null || cardName.trim().isEmpty()) {
+            return;
+        }
         if (AppConstants.CARD_ADMIN_DASHBOARD.equals(cardName)) {
             adminDashboardPanel.refreshData();
         } else if (AppConstants.CARD_STUDENT_DASHBOARD.equals(cardName)) {

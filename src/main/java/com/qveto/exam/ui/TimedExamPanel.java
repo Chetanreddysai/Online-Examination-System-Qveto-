@@ -512,25 +512,26 @@ public class TimedExamPanel extends JPanel {
     }
 
     public void updateTimerDisplay() {
-        int minutes = remainingSeconds / 60;
-        int seconds = remainingSeconds % 60;
+        int safeSeconds = Math.max(0, remainingSeconds);
+        int minutes = safeSeconds / 60;
+        int seconds = safeSeconds % 60;
         String timeStr = String.format("⏱️ %02d:%02d", minutes, seconds);
         timerBadgeLabel.setText(timeStr);
 
         // Warning color transitions and visual pulse alerts
-        if (remainingSeconds <= 30) {
+        if (safeSeconds <= 30) {
             // Pulse alert in critical last 30 seconds
-            if (remainingSeconds % 2 == 0) {
+            if (safeSeconds % 2 == 0) {
                 timerBadgeLabel.setBackground(AppConstants.COLOR_DANGER);
             } else {
                 timerBadgeLabel.setBackground(new Color(153, 27, 27)); // Deep crimson pulse
             }
             timerBadgeLabel.setToolTipText("🚨 CRITICAL: Under 30 seconds remaining! System will auto-submit at 00:00.");
-        } else if (remainingSeconds <= 60) {
+        } else if (safeSeconds <= 60) {
             timerBadgeLabel.setBackground(AppConstants.COLOR_DANGER); // Solid Red (< 1 min)
             warned1Min = true;
             timerBadgeLabel.setToolTipText("🚨 WARNING: 1 minute remaining before automatic submission.");
-        } else if (remainingSeconds <= 300) {
+        } else if (safeSeconds <= 300) {
             timerBadgeLabel.setBackground(AppConstants.COLOR_WARNING); // Amber (< 5 min)
             warned5Min = true;
             timerBadgeLabel.setToolTipText("⚠️ Notice: 5 minutes remaining. Please review your answers.");
@@ -752,10 +753,16 @@ public class TimedExamPanel extends JPanel {
     }
 
     public void submitAssessment(SubmissionType submissionType) {
+        if (isSubmissionLocked) {
+            return;
+        }
         finalizeExamSubmission(submissionType);
     }
 
     private void finalizeExamSubmission(SubmissionType submissionType) {
+        if (this.lastSubmissionType != null || this.lastGradedResult != null) {
+            return;
+        }
         lockAllControls();
         this.lastSubmissionType = submissionType;
 
@@ -882,17 +889,25 @@ public class TimedExamPanel extends JPanel {
         if (isSubmissionLocked || !examActive) {
             return;
         }
+        if (optionKey == null) {
+            return;
+        }
+        String normalizedKey = optionKey.trim().toUpperCase();
+        if (!"A".equals(normalizedKey) && !"B".equals(normalizedKey)
+                && !"C".equals(normalizedKey) && !"D".equals(normalizedKey)) {
+            return;
+        }
         if (currentIndex >= 0 && currentIndex < examQuestions.size()) {
             Question q = examQuestions.get(currentIndex);
-            selectedAnswers.put(q.getQuestionId(), optionKey);
+            selectedAnswers.put(q.getQuestionId(), normalizedKey);
 
-            if ("A".equalsIgnoreCase(optionKey)) optionARadio.setSelected(true);
-            else if ("B".equalsIgnoreCase(optionKey)) optionBRadio.setSelected(true);
-            else if ("C".equalsIgnoreCase(optionKey)) optionCRadio.setSelected(true);
-            else if ("D".equalsIgnoreCase(optionKey)) optionDRadio.setSelected(true);
+            if ("A".equals(normalizedKey)) optionARadio.setSelected(true);
+            else if ("B".equals(normalizedKey)) optionBRadio.setSelected(true);
+            else if ("C".equals(normalizedKey)) optionCRadio.setSelected(true);
+            else if ("D".equals(normalizedKey)) optionDRadio.setSelected(true);
 
             if (currentAttempt != null) {
-                examService.recordAnswer(currentAttempt.getAttemptId(), q.getQuestionId(), optionKey);
+                examService.recordAnswer(currentAttempt.getAttemptId(), q.getQuestionId(), normalizedKey);
             }
             updateAutosaveBadge(true);
             updatePaletteButtons();
