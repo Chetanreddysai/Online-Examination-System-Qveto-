@@ -11,12 +11,14 @@ import com.qveto.exam.ui.StudentDashboardPanel;
 import com.qveto.exam.ui.TimedExamPanel;
 import com.qveto.exam.ui.UIStyleHelper;
 import com.qveto.exam.util.AppConstants;
+import com.qveto.exam.util.DBConnection;
 import com.qveto.exam.util.SessionManager;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Frame;
 import java.io.BufferedReader;
 import java.io.File;
@@ -947,6 +949,135 @@ public class FrontendUITest {
         Assert.assertTrue(dialog.getReviewTableContainer().isShowingEmptyState(), "Zero matching dialog rows must show empty placeholder");
 
         dialog.dispose();
+        frame.dispose();
+    }
+
+    public void testWindowResizingAndMinimumConstraints() {
+        MainFrame frame = new MainFrame();
+        Dimension minSize = frame.getMinimumSize();
+        Assert.assertNotNull(minSize, "MainFrame must enforce a minimum size");
+        Assert.assertEquals(860, minSize.width, "Minimum width must be 860px");
+        Assert.assertEquals(580, minSize.height, "Minimum height must be 580px");
+
+        // Test resizing down to minimum boundary and scaling up to widescreen
+        frame.setSize(860, 580);
+        frame.validate();
+        Assert.assertEquals(860, frame.getWidth(), "Frame should resize cleanly to 860px minimum width");
+        Assert.assertEquals(580, frame.getHeight(), "Frame should resize cleanly to 580px minimum height");
+
+        frame.setSize(1600, 960);
+        frame.validate();
+        Assert.assertEquals(1600, frame.getWidth(), "Frame should expand cleanly to 1600px widescreen");
+        Assert.assertEquals(960, frame.getHeight(), "Frame should expand cleanly to 960px height");
+
+        // Test card navigation across all screens and null/blank safety
+        frame.showCard(null);
+        frame.showCard("");
+        frame.showCard(AppConstants.CARD_REGISTER);
+        frame.showCard(AppConstants.CARD_STUDENT_DASHBOARD);
+        frame.showCard(AppConstants.CARD_ADMIN_DASHBOARD);
+        frame.showCard(AppConstants.CARD_LOGIN);
+
+        Assert.assertTrue(frame.getContentPane().getComponentCount() > 0, "Root CardLayout container must remain attached after resize and card cycling");
+        frame.dispose();
+    }
+
+    public void testRapidClicksAndDoubleSubmissionConcurrency() {
+        ExamService examService = new ExamService();
+        MainFrame frame = new MainFrame();
+        TimedExamPanel panel = new TimedExamPanel(frame, examService);
+
+        User student = new User(2, "Aarav Patel", "aarav@qveto.com", Role.STUDENT, "9876543210");
+        SessionManager.setCurrentUser(student);
+
+        Exam sampleExam = new Exam(1, "Java Core & Swing Fundamentals", "Concurrency Check", 15, 5, 50.0, 50.0, true);
+        panel.startAssessment(sampleExam);
+
+        // 1. Rapid out-of-bounds navigation clicks should be ignored safely
+        panel.navigateQuestion(-5);
+        panel.navigateQuestion(-1);
+        Assert.assertEquals(0, panel.getCurrentIndex(), "Negative out-of-bounds navigation must not crash or corrupt currentIndex");
+
+        // 2. Rapid option switching and invalid option keys
+        panel.selectOption("A");
+        panel.selectOption("B");
+        panel.selectOption("C");
+        panel.selectOption("INVALID_KEY");
+        panel.selectOption(null);
+        panel.selectOption(" b ");
+        Assert.assertEquals("B", panel.getSelectedAnswers().get(1), "Normalized rapid option selection should settle cleanly on B without storing invalid keys");
+
+        // 3. Rapid repeated flag toggles
+        for (int i = 0; i < 5; i++) {
+            panel.toggleFlagCurrentQuestion();
+        }
+        Assert.assertTrue(panel.isQuestionFlagged(1), "Odd number of rapid flag toggles (5) should leave question flagged");
+
+        // 4. Negative timer clamping check
+        panel.setRemainingSeconds(-12);
+        Assert.assertTrue(panel.getTimerBadgeLabel().getText().contains("00:00"), "Negative remaining seconds must clamp display to 00:00");
+
+        // 5. Double-submission concurrency guard (Manual followed immediately by Auto-Timeout)
+        panel.submitAssessment(SubmissionType.MANUAL);
+        ExamResult firstResult = panel.getLastGradedResult();
+        Assert.assertTrue(panel.isSubmissionLocked(), "First submission must lock controls immediately");
+        Assert.assertEquals(SubmissionType.MANUAL, panel.getLastSubmissionType(), "First submission type must be MANUAL");
+        Assert.assertNotNull(firstResult, "First submission must generate a graded result");
+
+        // Subsequent rapid duplicate trigger must be ignored cleanly
+        panel.submitAssessment(SubmissionType.AUTO_TIMEOUT);
+        panel.handleAutoTimeoutSubmission(false);
+        Assert.assertEquals(SubmissionType.MANUAL, panel.getLastSubmissionType(), "Duplicate auto-timeout trigger must NOT overwrite locked MANUAL submission");
+        Assert.assertEquals(firstResult, panel.getLastGradedResult(), "Duplicate submit trigger must NOT re-grade attempt");
+
+        // Post-submission tampering attempts must be blocked
+        panel.selectOption("D");
+        panel.clearSelectedAnswer();
+        panel.navigateQuestion(2);
+        Assert.assertEquals("B", panel.getSelectedAnswers().get(1), "Locked exam must reject post-submission option modifications");
+        Assert.assertEquals(0, panel.getCurrentIndex(), "Locked exam must reject post-submission question navigation");
+
+        frame.dispose();
+    }
+
+    public void testNetworkDisconnectResilienceAndFallback() throws Exception {
+        // Simulate offline / disconnected MySQL environment using fallback repositories
+        boolean dbOnline = DBConnection.isDatabaseConnected();
+        Assert.assertFalse(dbOnline, "Local test harness operates in offline/disconnected database mode");
+
+        AuthService authService = new AuthService();
+        ExamService examService = new ExamService();
+        MainFrame frame = new MainFrame();
+
+        // 1. Offline Login fallback should continue operating cleanly without uncaught SQL exceptions
+        User loggedIn = authService.login("student@qveto.com", "student123");
+        if (loggedIn != null) {
+            SessionManager.setCurrentUser(loggedIn);
+        }
+
+        // 2. Student Dashboard refresh in disconnected mode must populate seeded mock exams cleanly
+        StudentDashboardPanel studentDashboard = new StudentDashboardPanel(frame, authService, examService);
+        studentDashboard.refreshData();
+        Assert.assertTrue(studentDashboard.getExamsTable().getRowCount() > 0, "Offline fallback must still load available examinations");
+
+        // 3. Timed Exam start, answer persistence, and grading under network disconnect
+        TimedExamPanel timedPanel = new TimedExamPanel(frame, examService);
+        Exam firstExam = studentDashboard.getCachedAvailableExams().get(0);
+        timedPanel.startAssessment(firstExam);
+        Assert.assertTrue(timedPanel.isExamActive(), "Timed exam session must start smoothly in offline mode");
+        timedPanel.selectOption("C");
+        timedPanel.submitAssessment(SubmissionType.MANUAL);
+        Assert.assertNotNull(timedPanel.getLastGradedResult(), "Offline submission fallback must compute graded ExamResult");
+
+        // 4. Admin Dashboard analytics and CSV export under network disconnect
+        AdminDashboardPanel adminDashboard = new AdminDashboardPanel(frame, authService, examService);
+        adminDashboard.refreshData();
+        Assert.assertTrue(adminDashboard.getResultsTableModel().getRowCount() > 0, "Admin analytics must load fallback candidate results offline");
+
+        File offlineCsv = File.createTempFile("offline_resilience_export", ".csv");
+        offlineCsv.deleteOnExit();
+        Assert.assertTrue(adminDashboard.exportFilteredResultsToCSV(offlineCsv), "CSV export must function independently of database connectivity");
+
         frame.dispose();
     }
 }
