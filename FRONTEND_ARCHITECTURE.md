@@ -1,122 +1,135 @@
-# Frontend Architecture & UI Documentation
+# Frontend Architecture & UI Engineering Report (Final Review)
 **Project 3: Online Examination System**  
-**Role:** Frontend Developer (UI / UX / Swing Architecture)  
-**Team Repository:** [Hack44/Qveto-Java-Team-Project-02](https://github.com/Hack44/Qveto-Java-Team-Project-02)
+**Role:** Member 1 — Frontend & UI/UX Specialist (`Chetanreddysai`)  
+**Branch:** `feature/member-1-frontend-ui` → merged to `main`  
+**Team Repository:** [Hack44/Qveto-Java-Team-Project-02](https://github.com/Hack44/Qveto-Java-Team-Project-02)  
+**Personal Mirror:** [Chetanreddysai/Online-Examination-System-Qveto-](https://github.com/Chetanreddysai/Online-Examination-System-Qveto-)
 
 ---
 
 ## 1. Executive Summary & Frontend Scope
-In this multi-member Java project, the **Frontend Developer** owns the entire Presentation Layer (`com.qveto.exam.ui`), application routing (`CardLayout`), responsive component design, theme system (`AppConstants`), form validation feedback, visible countdown timers (`javax.swing.Timer`), and user interaction workflows.
 
-The frontend is built natively with **Java Swing** adhering strictly to the specifications of the Qveto Java Development Internship (Project 3). It communicates cleanly with the business logic and persistence layers via `AuthService` and `ExamService`, ensuring strict separation of concerns.
+The Presentation Layer (`com.qveto.exam.ui`) is built natively with **Java Swing** using a strict, decoupled MVC-service boundary where UI views communicate exclusively with `AuthService` and `ExamService` (zero raw JDBC calls inside UI components) and execute mutations safely on the Swing Event Dispatch Thread (`SwingUtilities.invokeLater`).
+
+Key engineering deliverables completed across the 25-day sprint include:
+- **Centralized `CardLayout` Shell & Session Guards** (`MainFrame.java`) with window-close abandonment confirmation and minimum frame constraints (`860x580`).
+- **Authenticated Portals & Role Routing** (`LoginPanel.java`, `RegisterPanel.java`, `UserProfileDialog.java`) with client-side validation feedback, demo quick-fill triggers, and MySQL connectivity diagnostics.
+- **Timed Assessment Engine** (`TimedExamPanel.java`) featuring `javax.swing.Timer` 1-second ticks, warning/critical pulsing alerts, live completion progress bar, interactive Question Palette with status badges (`✓`, `⚑`, `★`), keyboard shortcuts (`A–D`, `1–4`, arrows, `F`), continuous autosave, session recovery, manual confirmation modal, and auto-timeout lockdown.
+- **Results Scorecard & Anti-Leak Review** (`ExamResultPanel.java`, `AttemptReviewDialog.java`) featuring 4-card KPI decks, passing threshold gauges, outcome/keyword filtering, question inspection modals, and anti-leak answer key protection (`answerKeysRevealed`).
+- **Administrator Analytics & CSV Export** (`AdminDashboardPanel.java`) featuring live KPI cards, 4-way concurrent filtering (Exam, Outcome, Score Bracket, Keyword Search), filtered breakdown inspection, and filtered CSV reporting.
+- **Unified Design Polish Layer** (`UIStyleHelper.java`) delivering anti-aliased `RoundedBorder` cards/inputs, zebra-striped `JTable` styling, semantic `StatusBadgeCellRenderer`, and `TableEmptyStateContainer` zero-row placeholders.
 
 ---
 
 ## 2. UI Component Hierarchy & File Ownership
 
-The frontend codebase is contained within `src/main/java/com/qveto/exam/ui/` and supported by `util/AppConstants.java`:
-
-```
+```text
 src/main/java/com/qveto/exam/
-├── Main.java                        # App Entry Point (Swing EDT invokeLater)
+├── Main.java                          # Swing EDT bootstrapper
 ├── util/
-│   └── AppConstants.java            # UI Theme, Hex Colors, Fonts, Card Identifiers
+│   └── AppConstants.java              # Theme palette tokens, typography, CardLayout IDs
 └── ui/
-    ├── MainFrame.java               # Top-level window hosting CardLayout controller
-    ├── LoginPanel.java              # Sign-In view with quick demo credential buttons & DB status
-    ├── RegisterPanel.java           # Student registration view with field validations
-    ├── StudentDashboardPanel.java   # Student portal: Available exams, history table, profile
-    ├── AdminDashboardPanel.java     # Admin portal: Exam CRUD, Question Bank, Results Analytics
-    ├── CreateExamDialog.java        # Modal form: Admin exam creation with boundary checks
-    ├── AddQuestionDialog.java       # Modal form: MCQ authoring with 4 options & correct key
-    ├── ExamDetailsDialog.java       # Modal dialog: Pre-exam syllabus, duration & rules
-    ├── UserProfileDialog.java       # Modal dialog: Display profile info & password change
-    ├── TimedExamPanel.java          # Core Exam Engine: Visible countdown, 1-question view, palette
-    ├── ExamResultPanel.java         # Post-submission scorecard & question review table
-    └── AttemptReviewDialog.java     # Modal breakdown dialog for historical exam attempts
+    ├── MainFrame.java                 # Root JFrame hosting CardLayout router & exit guards
+    ├── UIStyleHelper.java             # RoundedBorder, Zebra/Badge renderers, Empty-State wrapper
+    ├── LoginPanel.java                # Card 1: Sign-in form, DB badge & quick demo credentials
+    ├── RegisterPanel.java             # Card 2: Student registration with regex & password validation
+    ├── StudentDashboardPanel.java     # Card 3: Exam catalog, search filter, & graded attempt history
+    ├── AdminDashboardPanel.java       # Card 4: Exam CRUD, Question Bank, Multi-filter Analytics & CSV
+    ├── TimedExamPanel.java            # Card 5: Countdown timer, palette, autosave & dual submit locks
+    ├── ExamResultPanel.java           # Card 6: Scorecard KPIs, outcome filters & answer protection
+    ├── CreateExamDialog.java          # Modal: Exam configuration with boundary validation
+    ├── AddQuestionDialog.java         # Modal: MCQ authoring (4 options, correct key, marks)
+    ├── ExamDetailsDialog.java         # Modal: Pre-exam syllabus, duration & proctoring guidelines
+    ├── UserProfileDialog.java         # Modal: Profile viewer and SHA-256 password update
+    └── AttemptReviewDialog.java       # Modal: Historical attempt breakdown & question rationale
 ```
 
 ---
 
-## 3. Screen-by-Screen Frontend Specification
+## 3. Navigation Flow & State Architecture
 
-### 3.1. Main Window & Navigation (`MainFrame.java`)
-- **Container Pattern:** Implements `CardLayout` across a central `JPanel` (`cardsPanel`).
-- **Screen Switching:** Provides centralized `showCard(String cardName)` switching between `CARD_LOGIN`, `CARD_REGISTER`, `CARD_ADMIN_DASHBOARD`, `CARD_STUDENT_DASHBOARD`, `CARD_TIMED_EXAM`, and `CARD_RESULT`.
-- **Window Sizing:** Configured with preferred dimension `1024x680` and minimum dimension `860x580`, centered on the screen.
+```mermaid
+flowchart TD
+    MF["MainFrame (CardLayout Root, Min 860x580)"]
+    MF --> LP["LoginPanel (CARD_LOGIN)"]
+    MF --> RP["RegisterPanel (CARD_REGISTER)"]
+    MF --> SDP["StudentDashboardPanel (CARD_STUDENT_DASHBOARD)"]
+    MF --> ADP["AdminDashboardPanel (CARD_ADMIN_DASHBOARD)"]
+    MF --> TEP["TimedExamPanel (CARD_TIMED_EXAM)"]
+    MF --> ERP["ExamResultPanel (CARD_RESULT)"]
 
-### 3.2. Authentication (`LoginPanel.java` & `RegisterPanel.java`)
-- **Modern Flat Card Design:** Uses elevated white card with subtle borders over a clean background (`#F8FAFC`).
-- **Input Validation:** Real-time checking for required fields, email syntax (`user@domain.ext`), and password minimums.
-- **Connection Diagnostics:** Dynamic status badge displaying whether the local MySQL instance is connected or operating in graceful Standalone/Demo mode.
-- **Quick-Fill Buttons:** One-click fill buttons for `Admin` and `Student` credentials for rapid review and grading.
+    SDP -.-> EDD["ExamDetailsDialog"]
+    SDP -.-> UPD1["UserProfileDialog"]
+    SDP -.-> ARD1["AttemptReviewDialog"]
 
-### 3.3. Student Candidate Dashboard (`StudentDashboardPanel.java`)
-- **Header:** Displays logged-in student name, email chip, and "Profile / Password" and "Logout" controls.
-- **Available Exams Catalog:** `JTable` rendering active exams with Title, Subject, Question Count, Total Marks, and Duration.
-- **Action Controls:** "View Instructions" (opens modal dialog) and "Start Exam" (launches timed session).
-- **Assessment History:** Shows student's past attempts, score obtained, percentage, pass/fail badge, and a "Review" button.
-
-### 3.4. Timed Examination Engine (`TimedExamPanel.java`)
-- **One-Question-at-a-Time View:** Large formatted question prompt with marks badge.
-- **Radio Option Selection:** 4 stylized `JRadioButton` choices within a unified `ButtonGroup`.
-- **Live Countdown Timer:** Driven by `javax.swing.Timer` (1-second tick), dynamically changing colors:
-  - **Normal (> 2 min):** Soft green badge (`#10B981`)
-  - **Warning (1 - 2 min):** Warning amber badge (`#F59E0B`)
-  - **Critical (< 1 min):** Urgent red badge (`#EF4444`) with countdown warning.
-- **Interactive Question Palette:** Grid of numbered buttons representing every question:
-  - **Gray:** Unvisited question
-  - **Blue:** Current active question
-  - **Green:** Answered / Option selected
-- **Answer Persistence:** Switching between Next/Previous or jumping via Palette saves the selected answer immediately into memory/session.
-- **Dual Submission Controls:**
-  - **Manual Submission:** Button with confirmation dialog ("Are you sure you want to submit?").
-  - **Auto-Submission:** Automatically triggers and grades the paper when the timer expires to 00:00.
-
-### 3.5. Result & Review Panels (`ExamResultPanel.java` & `AttemptReviewDialog.java`)
-- **Scorecard Header:** Displays Total Score, Maximum Marks, Percentage (formatted to 1 decimal place), and a prominent Pass/Fail status banner.
-- **Question Review Table:** Shows Question Number, Candidate Answer, and Result status without leaking the exam answer key prematurely.
-- **Navigation Action:** "Return to Dashboard" button resetting the candidate session.
-
-### 3.6. Administrator Dashboard & Dialogs (`AdminDashboardPanel.java`, etc.)
-- **Tabbed Interface:**
-  1. *Exams Tab:* Table of all configured exams, "Create New Exam", and "Toggle Active/Inactive" actions.
-  2. *Question Bank Tab:* Master bank of MCQs categorized by subject with "Add Question" modal.
-  3. *Results & Analytics Tab:* Filterable table of all candidate submissions, search by student name, filter by exam, completion statistics, and "Export CSV" feature.
+    ADP -.-> CED["CreateExamDialog"]
+    ADP -.-> AQD["AddQuestionDialog"]
+    ADP -.-> ARD2["AttemptReviewDialog"]
+```
 
 ---
 
-## 4. UI Theme & Design Tokens (`AppConstants.java`)
+## 4. Screen Specifications & Behavioral Highlights
 
-| Token | Hex Value | Purpose |
+### 4.1. Timed Examination Engine (`TimedExamPanel.java`)
+- **Countdown Timer (`javax.swing.Timer`, 1000 ms):**
+  - **Standard (`> 300s`):** Navy badge (`#1E3A8A`)
+  - **5-Minute Warning (`<= 300s`):** Amber badge (`#F59E0B`)
+  - **1-Minute Urgent (`<= 60s`):** Crimson badge (`#EF4444`)
+  - **Critical (`<= 30s`):** Alternating crimson pulse (`#EF4444` ↔ `#991B1B`), clamping at `⏱️ 00:00` before triggering automatic timeout submission (`AUTO_TIMEOUT`).
+- **Interactive Question Palette:** Color-coded grid with glance badges (`✓` Answered, `⚑` Flagged, `★` Answered & Flagged), quick-jump controls (`Next Unanswered`, `Next Flagged`), and live summary metrics.
+- **Dual Submission & Concurrency Safety:** Manual submission shows a pre-submit summary dialog; both `MANUAL` and `AUTO_TIMEOUT` invoke `lockAllControls()`, enforce idempotent guards (`isSubmissionLocked`, `lastSubmissionType`, `lastGradedResult`), and reject post-submission edits.
+- **Session Recovery:** Resuming an active `ExamAttempt` restores persisted answers in bulk and syncs the autosave indicator (`● Saved` / `○ Cleared`).
+
+### 4.2. Post-Exam Results & Attempt Analytics (`ExamResultPanel.java` & `AttemptReviewDialog.java`)
+- **Scorecard Deck:** Outcome banner (`PASSED` / `FAILED`), candidate metadata bar, 4-card KPI grid (Score Earned, Percentage, Accuracy Breakdown, Final Outcome), and passing threshold `JProgressBar`.
+- **Anti-Leak Answer Key Guard:** Controlled via `answerKeysRevealed`; when sealed (`false`), the Correct Answer column renders `🔒 Protected (Hidden)` and hides keys in inspection modals.
+- **Review Filtering & Inspector:** Supports filtering by `All Questions`, `✔ Correct Only`, `✘ Incorrect Only`, `○ Skipped Only` plus real-time keyword search and step-through modal rationale inspection.
+
+### 4.3. Administrator Analytics & Visual Polish (`AdminDashboardPanel.java` & `UIStyleHelper.java`)
+- **4-Way Concurrent Filtering:** Filters submissions by Examination, Outcome (`Passed` / `Failed`), Score Bracket (`Distinction 80%+`, `Merit 50%–79%`, `Needs Attention <50%`), and live search keyword, dynamically updating Filtered Submissions, Mean Percentage, Pass Rate, and Highest Score KPIs.
+- **Filtered CSV Export:** `exportFilteredResultsToCSV(File)` exports only the matching filtered rows.
+- **UI Polish (`UIStyleHelper`):** Anti-aliased `RoundedBorder` (`12px` cards, `8px` inputs), zebra striping (`#FFFFFF` / `#F9FAFB`), semantic `StatusBadgeCellRenderer`, and `TableEmptyStateContainer` placeholders when tables have zero rows.
+
+---
+
+## 5. Theme & Design Tokens (`AppConstants.java`)
+
+| Token | RGB / Hex Value | Usage |
 | :--- | :--- | :--- |
-| `COLOR_PRIMARY` | `#1E3A8A` | Deep Navy - Primary brand headers & action buttons |
-| `COLOR_SECONDARY` | `#0284C7` | Sky Blue - Navigation bars, chips, and accents |
-| `COLOR_SUCCESS` | `#10B981` | Emerald Green - Pass badges, timer normal, answered palette |
-| `COLOR_DANGER` | `#EF4444` | Crimson Red - Fail badges, timer alert, destructive actions |
-| `COLOR_WARNING` | `#F59E0B` | Amber - Warning alerts, timer urgent stage |
-| `COLOR_BACKGROUND` | `#F1F5F9` | Slate Gray - Main window backdrop |
-| `COLOR_CARD_BG` | `#FFFFFF` | Pure White - Elevated card panels |
-| `COLOR_BORDER` | `#E2E8F0` | Subtle Border Gray - Form field and table borders |
+| `COLOR_PRIMARY` | `#1E40AF` `(30, 64, 175)` | Deep Blue — top bars, primary CTAs, active headers |
+| `COLOR_PRIMARY_HOVER` | `#1D4ED8` `(29, 78, 216)` | Interactive button hover emphasis |
+| `COLOR_SECONDARY` | `#0D9488` `(13, 148, 136)` | Teal — Student portal bar & question bank accents |
+| `COLOR_SUCCESS` | `#10B981` `(16, 185, 129)` | Emerald Green — Pass badges, CSV export, answered palette |
+| `COLOR_WARNING` | `#F59E0B` `(245, 158, 11)` | Amber — 5-minute timer warning, flagged items, protected keys |
+| `COLOR_DANGER` | `#EF4444` `(239, 68, 68)` | Red — Fail badges, 1-minute countdown alert, submit CTA |
+| `COLOR_BACKGROUND` | `#F3F4F6` `(243, 244, 246)` | Light Gray — Application backdrop |
+| `COLOR_CARD_BG` | `#FFFFFF` `(255, 255, 255)` | Pure White — Elevated card surfaces |
+| `COLOR_TEXT_PRIMARY` | `#111827` `(17, 24, 39)` | Near Black — Primary body & table text |
+| `COLOR_TEXT_MUTED` | `#6B7280` `(107, 114, 128)` | Neutral Gray — Subtitles & footer hints |
+| `COLOR_BORDER` | `#E5E7EB` `(229, 231, 235)` | Soft Gray — Rounded card & table dividers |
 
 ---
 
-## 5. How to Run & Verify the Frontend
+## 6. Build & Verification Commands
 
-### Quick Launch (Batch Script):
+### Compile & Launch Application
 ```cmd
 run.bat
 ```
-
-### Manual Compilation & Execution via Terminal:
-```cmd
-javac -encoding UTF-8 -d bin src/main/java/com/qveto/exam/model/*.java src/main/java/com/qveto/exam/util/*.java src/main/java/com/qveto/exam/validation/*.java src/main/java/com/qveto/exam/dao/*.java src/main/java/com/qveto/exam/service/*.java src/main/java/com/qveto/exam/ui/*.java src/main/java/com/qveto/exam/Main.java
-
+Or via PowerShell / terminal:
+```powershell
+javac -d bin -cp "src/main/resources;src/main/java" (Get-ChildItem -Path src/main/java -Filter *.java -Recurse | ForEach-Object { $_.FullName })
 java -cp "bin;src/main/resources" com.qveto.exam.Main
 ```
 
-### Running Automated Frontend & Workflow Tests:
+### Compile & Run Automated Test Suite
 ```cmd
 test.bat
 ```
-*(Executes all 37 automated test cases verifying authentication, exam navigation, timer mechanics, and scoring).*
+Or directly via `javac` + `TestRunner`:
+```powershell
+javac -d bin -cp "src/main/resources;src/main/java;src/test/java" (Get-ChildItem -Path src/main/java,src/test/java -Filter *.java -Recurse | ForEach-Object { $_.FullName })
+java -cp "bin;src/main/resources" com.qveto.exam.TestRunner
+```
+Verified **77 / 77** automated tests passing across **9 test suites** (`PasswordUtilTest`, `InputValidatorTest`, `ModelTest`, `DAOTest`, `AuthServiceTest`, `ExamServiceTest`, `TimedExamWorkflowTest`, `FrontendUITest`, `ResultReportingTest`), including window resize bounds, rapid-click & double-submission concurrency guards, anti-leak answer protection, empty-state placeholders, and disconnected MySQL fallback workflows.
