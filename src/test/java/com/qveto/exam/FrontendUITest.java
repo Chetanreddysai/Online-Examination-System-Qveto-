@@ -18,8 +18,11 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Frame;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
@@ -1079,5 +1082,73 @@ public class FrontendUITest {
         Assert.assertTrue(adminDashboard.exportFilteredResultsToCSV(offlineCsv), "CSV export must function independently of database connectivity");
 
         frame.dispose();
+    }
+
+    public void testAllButtonsHaveVisibleHighContrastStyling() throws Exception {
+        LookAndFeel originalLaf = UIManager.getLookAndFeel();
+        try {
+            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+        } catch (Exception ignored) {}
+
+        try {
+            MainFrame frame = new MainFrame();
+            List<JButton> allButtons = new ArrayList<>();
+            collectButtons(frame.getContentPane(), allButtons);
+
+            Assert.assertTrue(allButtons.size() >= 15, "Application screens should expose all interactive action buttons");
+
+            for (JButton btn : allButtons) {
+                Color fg = btn.getForeground();
+                Color bg = btn.getBackground();
+                Assert.assertNotNull(fg, "Button '" + btn.getText() + "' foreground must not be null");
+                Assert.assertNotNull(bg, "Button '" + btn.getText() + "' background must not be null");
+
+                // Link-style buttons use transparent content area; every other visible button uses ModernButtonUI
+                if (btn.isContentAreaFilled() || btn.getUI() instanceof UIStyleHelper.ModernButtonUI) {
+                    Assert.assertTrue(btn.getUI() instanceof UIStyleHelper.ModernButtonUI,
+                            "Styled button '" + btn.getText() + "' must use UIStyleHelper.ModernButtonUI to resist Windows LAF white-out");
+                    Assert.assertFalse(fg.equals(bg), "Button '" + btn.getText() + "' foreground and background must contrast");
+
+                    if (Color.WHITE.equals(fg)) {
+                        double bgLuminance = (0.299 * bg.getRed() + 0.587 * bg.getGreen() + 0.114 * bg.getBlue());
+                        Assert.assertTrue(bgLuminance < 180.0,
+                                "White-text button '" + btn.getText() + "' must have a dark high-contrast fill background");
+
+                        // Offscreen render pixel check under System LookAndFeel
+                        btn.setSize(180, 40);
+                        BufferedImage img = new BufferedImage(180, 40, BufferedImage.TYPE_INT_ARGB);
+                        Graphics2D g2 = img.createGraphics();
+                        g2.setColor(Color.WHITE);
+                        g2.fillRect(0, 0, 180, 40);
+                        btn.paint(g2);
+                        g2.dispose();
+                        int cornerInsidePixel = img.getRGB(4, 4);
+                        Assert.assertTrue((cornerInsidePixel & 0x00FFFFFF) != 0x00FFFFFF,
+                                "Rendered button '" + btn.getText() + "' fill must NOT wash out to white under Windows LookAndFeel");
+                    }
+                }
+            }
+            frame.dispose();
+        } finally {
+            if (originalLaf != null) {
+                try {
+                    UIManager.setLookAndFeel(originalLaf);
+                } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    private void collectButtons(Container root, List<JButton> out) {
+        if (root == null) return;
+        for (Component c : root.getComponents()) {
+            if (c instanceof JComboBox || c instanceof JScrollBar) {
+                continue; // Skip LookAndFeel-managed internal arrow buttons
+            }
+            if (c instanceof JButton) {
+                out.add((JButton) c);
+            } else if (c instanceof Container) {
+                collectButtons((Container) c, out);
+            }
+        }
     }
 }
