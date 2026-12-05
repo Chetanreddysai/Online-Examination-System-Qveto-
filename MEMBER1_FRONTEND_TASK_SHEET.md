@@ -52,8 +52,8 @@ flowchart LR
 | **21** | 28th | W4: Analytics | Implement candidate assessment history table and `AttemptReviewDialog.java` for past attempt breakdown. | `AttemptReviewDialog.java`, `StudentDashboardPanel.java` | `feat(ui): implement attempt breakdown review dialog` | ✔ Completed |
 | **22** | 29th | W4: Analytics | Implement administrator multi-filter candidate score analytics and CSV export trigger button. | `src/.../ui/AdminDashboardPanel.java` | `feat(ui): implement candidate analytics table and CSV export button` | ✔ Completed |
 | **23** | 30th | W4: Polish | Refine UI styling, border radiuses, custom table cell renderers, and empty state placeholders. | `src/.../ui/*.java` | `style(ui): polish UI borders, custom table renderers, and spacing` | ✔ Completed |
-| **24** | 1st | W4: Polish | Conduct end-to-end Swing usability testing, edge case handling (window resizing, rapid clicks, network disconnects). | `src/test/.../FrontendUITest.java` | `test(ui): add comprehensive edge-case and window resize UI tests` | **[✔ Completed Today]** |
-| **25** | 2nd | **Final Review**| **Final Review Sign-off**: Verify 20 consecutive commit days, clean git history, finalize `FRONTEND_ARCHITECTURE.md`, PR merge to `main`. | `FRONTEND_ARCHITECTURE.md`, `README.md` | `docs(review): finalize frontend engineering report for final review` | Scheduled |
+| **24** | 1st | W4: Polish | Conduct end-to-end Swing usability testing, edge case handling (window resizing, rapid clicks, network disconnects). | `src/test/.../FrontendUITest.java` | `test(ui): add comprehensive edge-case and window resize UI tests` | ✔ Completed |
+| **25** | 2nd | **Final Review**| **Final Review Sign-off**: Verify 20 consecutive commit days, clean git history, finalize `FRONTEND_ARCHITECTURE.md`, PR merge to `main`. | `FRONTEND_ARCHITECTURE.md`, `README.md` | `docs(review): finalize frontend engineering report for final review` | **[✔ Completed Today — Final Sign-Off]** |
 
 ---
 
