@@ -79,19 +79,13 @@ public class StudentDashboardPanel extends JPanel {
         studentNameLabel.setForeground(Color.WHITE);
 
         JButton profileBtn = new JButton("👤 My Profile & Security");
+        UIStyleHelper.styleTintedButton(profileBtn, Color.WHITE, AppConstants.COLOR_SECONDARY, new Color(204, 251, 241));
         profileBtn.setFont(AppConstants.FONT_SMALL);
-        profileBtn.setForeground(AppConstants.COLOR_SECONDARY);
-        profileBtn.setBackground(Color.WHITE);
-        profileBtn.setFocusPainted(false);
-        profileBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         profileBtn.addActionListener(e -> new UserProfileDialog(mainFrame, authService, this::refreshData).setVisible(true));
 
         JButton logoutBtn = new JButton("Sign Out");
+        UIStyleHelper.styleTintedButton(logoutBtn, Color.WHITE, AppConstants.COLOR_SECONDARY, new Color(204, 251, 241));
         logoutBtn.setFont(AppConstants.FONT_SMALL);
-        logoutBtn.setForeground(AppConstants.COLOR_SECONDARY);
-        logoutBtn.setBackground(Color.WHITE);
-        logoutBtn.setFocusPainted(false);
-        logoutBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         logoutBtn.addActionListener(e -> mainFrame.handleLogout());
 
         rightTopPanel.add(studentNameLabel);
@@ -167,8 +161,8 @@ public class StudentDashboardPanel extends JPanel {
         examBtnRow.setOpaque(false);
 
         JButton previewBtn = new JButton("📋 View Details & Syllabus");
+        UIStyleHelper.styleSecondaryButton(previewBtn);
         previewBtn.setFont(AppConstants.FONT_BODY);
-        previewBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         previewBtn.addActionListener(e -> {
             int selectedRow = examsTable.getSelectedRow();
             if (selectedRow == -1) {
@@ -188,11 +182,7 @@ public class StudentDashboardPanel extends JPanel {
         });
 
         JButton startTestBtn = new JButton("Start Assessment");
-        startTestBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        startTestBtn.setForeground(Color.WHITE);
-        startTestBtn.setBackground(AppConstants.COLOR_PRIMARY);
-        startTestBtn.setFocusPainted(false);
-        startTestBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.stylePrimaryButton(startTestBtn, AppConstants.COLOR_PRIMARY);
         startTestBtn.addActionListener(e -> {
             int selectedRow = examsTable.getSelectedRow();
             if (selectedRow == -1) {
@@ -311,11 +301,7 @@ public class StudentDashboardPanel extends JPanel {
         actions.setOpaque(false);
 
         JButton viewBreakdownBtn = new JButton("🔍 View Performance Breakdown");
-        viewBreakdownBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        viewBreakdownBtn.setForeground(Color.WHITE);
-        viewBreakdownBtn.setBackground(AppConstants.COLOR_PRIMARY);
-        viewBreakdownBtn.setFocusPainted(false);
-        viewBreakdownBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.stylePrimaryButton(viewBreakdownBtn, AppConstants.COLOR_PRIMARY);
         viewBreakdownBtn.addActionListener(e -> {
             int selectedRow = historyTable.getSelectedRow();
             if (selectedRow == -1) {
@@ -326,8 +312,8 @@ public class StudentDashboardPanel extends JPanel {
         });
 
         JButton refreshBtn = new JButton("🔄 Refresh");
+        UIStyleHelper.styleSecondaryButton(refreshBtn);
         refreshBtn.setFont(AppConstants.FONT_BODY);
-        refreshBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         refreshBtn.addActionListener(e -> refreshData());
 
         actions.add(viewBreakdownBtn);

@@ -95,19 +95,13 @@ public class AdminDashboardPanel extends JPanel {
         adminNameLabel.setForeground(Color.WHITE);
 
         JButton profileBtn = new JButton("👤 My Profile");
+        UIStyleHelper.styleTintedButton(profileBtn, Color.WHITE, AppConstants.COLOR_PRIMARY, new Color(219, 234, 254));
         profileBtn.setFont(AppConstants.FONT_SMALL);
-        profileBtn.setForeground(AppConstants.COLOR_PRIMARY);
-        profileBtn.setBackground(Color.WHITE);
-        profileBtn.setFocusPainted(false);
-        profileBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         profileBtn.addActionListener(e -> new UserProfileDialog(mainFrame, authService, this::refreshData).setVisible(true));
 
         JButton logoutBtn = new JButton("Sign Out");
+        UIStyleHelper.styleTintedButton(logoutBtn, Color.WHITE, AppConstants.COLOR_PRIMARY, new Color(219, 234, 254));
         logoutBtn.setFont(AppConstants.FONT_SMALL);
-        logoutBtn.setForeground(AppConstants.COLOR_PRIMARY);
-        logoutBtn.setBackground(Color.WHITE);
-        logoutBtn.setFocusPainted(false);
-        logoutBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         logoutBtn.addActionListener(e -> mainFrame.handleLogout());
 
         rightTopPanel.add(adminNameLabel);
@@ -181,16 +175,12 @@ public class AdminDashboardPanel extends JPanel {
         examActions.setOpaque(false);
 
         JButton createExamBtn = new JButton("+ Create New Exam");
-        createExamBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        createExamBtn.setForeground(Color.WHITE);
-        createExamBtn.setBackground(AppConstants.COLOR_PRIMARY);
-        createExamBtn.setFocusPainted(false);
-        createExamBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.stylePrimaryButton(createExamBtn, AppConstants.COLOR_PRIMARY);
         createExamBtn.addActionListener(e -> new CreateExamDialog(mainFrame, examService, this::refreshData).setVisible(true));
 
         JButton toggleExamBtn = new JButton("Toggle Status");
+        UIStyleHelper.styleSecondaryButton(toggleExamBtn);
         toggleExamBtn.setFont(AppConstants.FONT_BODY);
-        toggleExamBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         toggleExamBtn.addActionListener(e -> {
             int row = examsTable.getSelectedRow();
             if (row == -1) {
@@ -203,8 +193,8 @@ public class AdminDashboardPanel extends JPanel {
         });
 
         JButton refreshExamsBtn = new JButton("🔄 Refresh");
+        UIStyleHelper.styleSecondaryButton(refreshExamsBtn);
         refreshExamsBtn.setFont(AppConstants.FONT_BODY);
-        refreshExamsBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         refreshExamsBtn.addActionListener(e -> refreshData());
 
         examActions.add(createExamBtn);
@@ -254,16 +244,12 @@ public class AdminDashboardPanel extends JPanel {
         questionActions.setOpaque(false);
 
         JButton addQuestionBtn = new JButton("+ Add Question to Bank");
-        addQuestionBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        addQuestionBtn.setForeground(Color.WHITE);
-        addQuestionBtn.setBackground(AppConstants.COLOR_SECONDARY);
-        addQuestionBtn.setFocusPainted(false);
-        addQuestionBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.stylePrimaryButton(addQuestionBtn, AppConstants.COLOR_SECONDARY);
         addQuestionBtn.addActionListener(e -> new AddQuestionDialog(mainFrame, examService, this::refreshData).setVisible(true));
 
         JButton refreshQuestionsBtn = new JButton("🔄 Refresh");
+        UIStyleHelper.styleSecondaryButton(refreshQuestionsBtn);
         refreshQuestionsBtn.setFont(AppConstants.FONT_BODY);
-        refreshQuestionsBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         refreshQuestionsBtn.addActionListener(e -> refreshData());
 
         questionActions.add(addQuestionBtn);
@@ -300,25 +286,17 @@ public class AdminDashboardPanel extends JPanel {
         actions.setOpaque(false);
 
         JButton viewBreakdownBtn = new JButton("🔍 View Breakdown");
-        viewBreakdownBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        viewBreakdownBtn.setForeground(Color.WHITE);
-        viewBreakdownBtn.setBackground(AppConstants.COLOR_PRIMARY);
-        viewBreakdownBtn.setFocusPainted(false);
-        viewBreakdownBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.stylePrimaryButton(viewBreakdownBtn, AppConstants.COLOR_PRIMARY);
         viewBreakdownBtn.addActionListener(e -> openSelectedCandidateBreakdown());
 
         exportBtn = new JButton("📊 Export CSV Report");
-        exportBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        exportBtn.setForeground(Color.WHITE);
-        exportBtn.setBackground(new Color(16, 185, 129));
-        exportBtn.setFocusPainted(false);
-        exportBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.stylePrimaryButton(exportBtn, new Color(16, 185, 129));
         exportBtn.setToolTipText("Export currently filtered candidate analytics to a CSV spreadsheet");
         exportBtn.addActionListener(e -> exportResultsReport());
 
         JButton refreshBtn = new JButton("🔄 Refresh");
+        UIStyleHelper.styleSecondaryButton(refreshBtn);
         refreshBtn.setFont(AppConstants.FONT_BODY);
-        refreshBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         refreshBtn.addActionListener(e -> refreshData());
 
         actions.add(viewBreakdownBtn);
@@ -394,9 +372,8 @@ public class AdminDashboardPanel extends JPanel {
         });
 
         resetFiltersBtn = new JButton("Reset Filters");
+        UIStyleHelper.styleSecondaryButton(resetFiltersBtn);
         resetFiltersBtn.setFont(AppConstants.FONT_SMALL);
-        resetFiltersBtn.setFocusPainted(false);
-        resetFiltersBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         resetFiltersBtn.addActionListener(e -> resetResultFilters());
 
         filterToolbar.add(examLbl);

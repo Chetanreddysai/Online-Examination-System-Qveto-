@@ -104,11 +104,7 @@ public class TimedExamPanel extends JPanel {
         timerContainer.add(timerBadgeLabel);
 
         submitBtn = new JButton("Finish & Submit Exam");
-        submitBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        submitBtn.setForeground(Color.WHITE);
-        submitBtn.setBackground(AppConstants.COLOR_DANGER);
-        submitBtn.setFocusPainted(false);
-        submitBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.stylePrimaryButton(submitBtn, AppConstants.COLOR_DANGER);
         submitBtn.addActionListener(e -> confirmAndSubmit(false));
 
         topBar.add(examTitleLabel, BorderLayout.WEST);
@@ -252,26 +248,22 @@ public class TimedExamPanel extends JPanel {
         navPanel.setOpaque(false);
 
         prevBtn = new JButton("← Previous");
+        UIStyleHelper.styleSecondaryButton(prevBtn);
         prevBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        prevBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         prevBtn.addActionListener(e -> navigateQuestion(currentIndex - 1));
 
         clearBtn = new JButton("Clear Answer");
+        UIStyleHelper.styleSecondaryButton(clearBtn);
         clearBtn.setFont(AppConstants.FONT_BODY);
-        clearBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         clearBtn.addActionListener(e -> clearSelectedAnswer());
 
         flagBtn = new JButton("🚩 Flag for Review");
+        UIStyleHelper.styleSecondaryButton(flagBtn);
         flagBtn.setFont(AppConstants.FONT_BODY);
-        flagBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         flagBtn.addActionListener(e -> toggleFlagCurrentQuestion());
 
         nextBtn = new JButton("Next →");
-        nextBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        nextBtn.setForeground(Color.WHITE);
-        nextBtn.setBackground(AppConstants.COLOR_PRIMARY);
-        nextBtn.setFocusPainted(false);
-        nextBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.stylePrimaryButton(nextBtn, AppConstants.COLOR_PRIMARY);
         nextBtn.addActionListener(e -> navigateQuestion(currentIndex + 1));
 
         JPanel leftNav = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
@@ -362,15 +354,13 @@ public class TimedExamPanel extends JPanel {
         jumpBtnRow.setBorder(new EmptyBorder(6, 0, 6, 0));
 
         jumpUnansweredBtn = new JButton("Next Unanswered");
-        jumpUnansweredBtn.setFont(new Font("Segoe UI", Font.PLAIN, 10));
-        jumpUnansweredBtn.setFocusPainted(false);
-        jumpUnansweredBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.styleSecondaryButton(jumpUnansweredBtn);
+        jumpUnansweredBtn.setFont(new Font("Segoe UI", Font.BOLD, 10));
         jumpUnansweredBtn.addActionListener(e -> jumpToNextUnanswered());
 
         jumpFlaggedBtn = new JButton("Next Flagged");
-        jumpFlaggedBtn.setFont(new Font("Segoe UI", Font.PLAIN, 10));
-        jumpFlaggedBtn.setFocusPainted(false);
-        jumpFlaggedBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.styleSecondaryButton(jumpFlaggedBtn);
+        jumpFlaggedBtn.setFont(new Font("Segoe UI", Font.BOLD, 10));
         jumpFlaggedBtn.addActionListener(e -> jumpToNextFlagged());
 
         jumpBtnRow.add(jumpUnansweredBtn);
@@ -475,9 +465,8 @@ public class TimedExamPanel extends JPanel {
         for (int i = 0; i < examQuestions.size(); i++) {
             final int index = i;
             JButton btn = new JButton(String.valueOf(i + 1));
+            UIStyleHelper.stylePaletteButton(btn);
             btn.setFont(AppConstants.FONT_SMALL);
-            btn.setFocusPainted(false);
-            btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
             btn.addActionListener(e -> navigateQuestion(index));
             paletteButtons.add(btn);
             paletteGridPanel.add(btn);
@@ -876,7 +865,7 @@ public class TimedExamPanel extends JPanel {
                 flagBtn.setForeground(new Color(180, 83, 9));
             } else {
                 flagBtn.setText("🚩 Flag for Review");
-                flagBtn.setBackground(null);
+                flagBtn.setBackground(new Color(248, 250, 252));
                 flagBtn.setForeground(AppConstants.COLOR_TEXT_PRIMARY);
             }
         }

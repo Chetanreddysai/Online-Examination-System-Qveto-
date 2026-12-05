@@ -66,11 +66,8 @@ public class RegisterPanel extends JPanel {
 
         // Register Button
         JButton registerBtn = new JButton("Create Account");
+        UIStyleHelper.stylePrimaryButton(registerBtn, AppConstants.COLOR_SECONDARY);
         registerBtn.setFont(AppConstants.FONT_HEADER);
-        registerBtn.setForeground(Color.WHITE);
-        registerBtn.setBackground(AppConstants.COLOR_SECONDARY);
-        registerBtn.setFocusPainted(false);
-        registerBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         registerBtn.setPreferredSize(new Dimension(400, 40));
         registerBtn.setMaximumSize(new Dimension(400, 40));
         registerBtn.setAlignmentX(Component.CENTER_ALIGNMENT);

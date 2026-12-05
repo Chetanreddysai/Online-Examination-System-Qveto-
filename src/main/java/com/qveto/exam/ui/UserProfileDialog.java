@@ -88,11 +88,7 @@ public class UserProfileDialog extends JDialog {
         roleLabel.setForeground(AppConstants.COLOR_SECONDARY);
 
         JButton saveProfileBtn = new JButton("Save Profile Changes");
-        saveProfileBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        saveProfileBtn.setForeground(Color.WHITE);
-        saveProfileBtn.setBackground(AppConstants.COLOR_PRIMARY);
-        saveProfileBtn.setFocusPainted(false);
-        saveProfileBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.stylePrimaryButton(saveProfileBtn, AppConstants.COLOR_PRIMARY);
         saveProfileBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
         saveProfileBtn.addActionListener(e -> updateProfile());
 
@@ -147,11 +143,7 @@ public class UserProfileDialog extends JDialog {
         confirmPassField = createPasswordField();
 
         JButton changePassBtn = new JButton("Update Password");
-        changePassBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        changePassBtn.setForeground(Color.WHITE);
-        changePassBtn.setBackground(AppConstants.COLOR_SECONDARY);
-        changePassBtn.setFocusPainted(false);
-        changePassBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.stylePrimaryButton(changePassBtn, AppConstants.COLOR_SECONDARY);
         changePassBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
         changePassBtn.addActionListener(e -> changePassword());
 

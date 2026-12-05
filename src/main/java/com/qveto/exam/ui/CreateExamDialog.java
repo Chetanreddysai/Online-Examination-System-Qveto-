@@ -93,16 +93,12 @@ public class CreateExamDialog extends JDialog {
         buttonPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
 
         JButton cancelBtn = new JButton("Cancel");
+        UIStyleHelper.styleSecondaryButton(cancelBtn);
         cancelBtn.setFont(AppConstants.FONT_BODY);
-        cancelBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         cancelBtn.addActionListener(e -> dispose());
 
         JButton saveBtn = new JButton("Save & Publish Exam");
-        saveBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        saveBtn.setForeground(Color.WHITE);
-        saveBtn.setBackground(AppConstants.COLOR_PRIMARY);
-        saveBtn.setFocusPainted(false);
-        saveBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.stylePrimaryButton(saveBtn, AppConstants.COLOR_PRIMARY);
         saveBtn.addActionListener(e -> saveExam());
 
         buttonPanel.add(cancelBtn);

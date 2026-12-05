@@ -83,19 +83,13 @@ public class ExamResultPanel extends JPanel {
         topActionBtns.setOpaque(false);
 
         JButton summaryBtn = new JButton("📄 View Scorecard Summary");
+        UIStyleHelper.styleTintedButton(summaryBtn, new Color(241, 245, 249), AppConstants.COLOR_PRIMARY, new Color(203, 213, 225));
         summaryBtn.setFont(AppConstants.FONT_BODY);
-        summaryBtn.setForeground(AppConstants.COLOR_PRIMARY);
-        summaryBtn.setBackground(new Color(241, 245, 249));
-        summaryBtn.setFocusPainted(false);
-        summaryBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         summaryBtn.addActionListener(e -> showScorecardSummaryDialog());
 
         JButton returnBtn = new JButton("← Return to Dashboard");
+        UIStyleHelper.styleTintedButton(returnBtn, Color.WHITE, AppConstants.COLOR_PRIMARY, new Color(219, 234, 254));
         returnBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        returnBtn.setForeground(AppConstants.COLOR_PRIMARY);
-        returnBtn.setBackground(Color.WHITE);
-        returnBtn.setFocusPainted(false);
-        returnBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         returnBtn.addActionListener(e -> mainFrame.showCard(AppConstants.CARD_STUDENT_DASHBOARD));
 
         topActionBtns.add(summaryBtn);
@@ -249,12 +243,9 @@ public class ExamResultPanel extends JPanel {
         });
 
         inspectBtn = new JButton("🔍 Inspect Question");
+        UIStyleHelper.styleTintedButton(inspectBtn, new Color(239, 246, 255), AppConstants.COLOR_PRIMARY, new Color(191, 219, 254));
         inspectBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        inspectBtn.setForeground(AppConstants.COLOR_PRIMARY);
-        inspectBtn.setBackground(new Color(239, 246, 255));
-        inspectBtn.setFocusPainted(false);
         inspectBtn.setEnabled(false);
-        inspectBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         inspectBtn.addActionListener(e -> inspectSelectedQuestion());
 
         controlsBar.add(filterLbl);
@@ -785,21 +776,18 @@ public class ExamResultPanel extends JPanel {
         JPanel leftNav = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         leftNav.setOpaque(false);
         JButton prevBtn = new JButton("← Previous");
+        UIStyleHelper.styleSecondaryButton(prevBtn);
         prevBtn.setFont(AppConstants.FONT_BODY);
-        prevBtn.setFocusPainted(false);
 
         JButton nextBtn = new JButton("Next →");
+        UIStyleHelper.styleSecondaryButton(nextBtn);
         nextBtn.setFont(AppConstants.FONT_BODY);
-        nextBtn.setFocusPainted(false);
 
         leftNav.add(prevBtn);
         leftNav.add(nextBtn);
 
         JButton closeBtn = new JButton("Close Review");
-        closeBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        closeBtn.setForeground(Color.WHITE);
-        closeBtn.setBackground(AppConstants.COLOR_PRIMARY);
-        closeBtn.setFocusPainted(false);
+        UIStyleHelper.stylePrimaryButton(closeBtn, AppConstants.COLOR_PRIMARY);
         closeBtn.addActionListener(e -> dialog.dispose());
 
         bottomNav.add(leftNav, BorderLayout.WEST);

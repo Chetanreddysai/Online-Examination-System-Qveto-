@@ -102,11 +102,8 @@ public class LoginPanel extends JPanel {
 
         // Sign In Button
         JButton signInButton = new JButton("Sign In");
+        UIStyleHelper.stylePrimaryButton(signInButton, AppConstants.COLOR_PRIMARY);
         signInButton.setFont(AppConstants.FONT_HEADER);
-        signInButton.setForeground(Color.WHITE);
-        signInButton.setBackground(AppConstants.COLOR_PRIMARY);
-        signInButton.setFocusPainted(false);
-        signInButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
         signInButton.setPreferredSize(new Dimension(380, 42));
         signInButton.setMaximumSize(new Dimension(380, 42));
         signInButton.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -126,11 +123,11 @@ public class LoginPanel extends JPanel {
         // Quick Demo Fill Panel
         JPanel demoPanel = new JPanel(new GridLayout(1, 2, 8, 0));
         demoPanel.setBackground(AppConstants.COLOR_CARD_BG);
-        demoPanel.setMaximumSize(new Dimension(380, 32));
+        demoPanel.setMaximumSize(new Dimension(380, 34));
 
         JButton demoAdminBtn = new JButton("Fill Demo Admin");
+        UIStyleHelper.styleSecondaryButton(demoAdminBtn);
         demoAdminBtn.setFont(AppConstants.FONT_SMALL);
-        demoAdminBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         demoAdminBtn.addActionListener(e -> {
             emailField.setText("admin@qveto.com");
             passwordField.setText("Admin@123");
@@ -138,8 +135,8 @@ public class LoginPanel extends JPanel {
         });
 
         JButton demoStudentBtn = new JButton("Fill Demo Student");
+        UIStyleHelper.styleSecondaryButton(demoStudentBtn);
         demoStudentBtn.setFont(AppConstants.FONT_SMALL);
-        demoStudentBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         demoStudentBtn.addActionListener(e -> {
             emailField.setText("student1@qveto.com");
             passwordField.setText("Student@123");

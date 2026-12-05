@@ -6,6 +6,7 @@ import javax.swing.*;
 import javax.swing.border.AbstractBorder;
 import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
+import javax.swing.plaf.basic.BasicButtonUI;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 import java.awt.*;
@@ -264,5 +265,133 @@ public final class UIStyleHelper {
         public JPanel getEmptyStatePanel() {
             return emptyStatePanel;
         }
+    }
+
+    /**
+     * Cross-platform modern rounded button UI that paints explicit background and
+     * high-contrast foreground colors reliably even under native Windows LookAndFeel.
+     */
+    public static class ModernButtonUI extends BasicButtonUI {
+        private final int radius;
+        private final Color outlineColor;
+
+        public ModernButtonUI(int radius, Color outlineColor) {
+            this.radius = Math.max(0, radius);
+            this.outlineColor = outlineColor;
+        }
+
+        @Override
+        public void paint(Graphics g, JComponent c) {
+            AbstractButton b = (AbstractButton) c;
+            ButtonModel model = b.getModel();
+
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            Color baseBg = b.getBackground() != null ? b.getBackground() : new Color(248, 250, 252);
+            Color fill;
+            if (!b.isEnabled()) {
+                fill = new Color(229, 231, 235);
+            } else if (model.isPressed()) {
+                fill = adjustBrightness(baseBg, -22);
+            } else if (model.isRollover()) {
+                fill = adjustBrightness(baseBg, -12);
+            } else {
+                fill = baseBg;
+            }
+
+            int w = c.getWidth();
+            int h = c.getHeight();
+            g2.setColor(fill);
+            g2.fillRoundRect(0, 0, w - 1, h - 1, radius, radius);
+
+            if (outlineColor != null) {
+                g2.setColor(b.isEnabled() ? outlineColor : AppConstants.COLOR_BORDER);
+                g2.setStroke(new BasicStroke(1f));
+                g2.drawRoundRect(0, 0, w - 1, h - 1, radius, radius);
+            }
+
+            g2.dispose();
+
+            // Paint label with readable disabled color if inactive
+            Color origFg = b.getForeground();
+            if (!b.isEnabled()) {
+                b.setForeground(new Color(148, 163, 184));
+            }
+            super.paint(g, c);
+            if (!b.isEnabled()) {
+                b.setForeground(origFg);
+            }
+        }
+
+        private static Color adjustBrightness(Color c, int delta) {
+            int r = Math.max(0, Math.min(255, c.getRed() + delta));
+            int g = Math.max(0, Math.min(255, c.getGreen() + delta));
+            int b = Math.max(0, Math.min(255, c.getBlue() + delta));
+            return new Color(r, g, b);
+        }
+
+        public int getRadius() {
+            return radius;
+        }
+    }
+
+    /**
+     * Styles a primary solid action button with high-contrast white text and rounded fill.
+     */
+    public static void stylePrimaryButton(JButton btn, Color backgroundColor) {
+        if (btn == null) return;
+        Color bg = backgroundColor != null ? backgroundColor : AppConstants.COLOR_PRIMARY;
+        btn.setUI(new ModernButtonUI(DEFAULT_INPUT_RADIUS, null));
+        btn.setBackground(bg);
+        btn.setForeground(Color.WHITE);
+        btn.setFont(AppConstants.FONT_BODY_BOLD);
+        btn.setFocusPainted(false);
+        btn.setBorderPainted(false);
+        btn.setContentAreaFilled(false);
+        btn.setOpaque(false);
+        btn.setRolloverEnabled(true);
+        btn.setBorder(new EmptyBorder(8, 16, 8, 16));
+        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+    }
+
+    /**
+     * Styles a high-contrast secondary/outline button (crisp surface, dark legible text, visible border).
+     */
+    public static void styleSecondaryButton(JButton btn) {
+        styleTintedButton(btn, new Color(248, 250, 252), AppConstants.COLOR_TEXT_PRIMARY, new Color(203, 213, 225));
+    }
+
+    /**
+     * Styles a tinted or header-contrasting button with explicit fill, text, and outline colors.
+     */
+    public static void styleTintedButton(JButton btn, Color bg, Color fg, Color outline) {
+        if (btn == null) return;
+        btn.setUI(new ModernButtonUI(DEFAULT_INPUT_RADIUS, outline));
+        btn.setBackground(bg != null ? bg : Color.WHITE);
+        btn.setForeground(fg != null ? fg : AppConstants.COLOR_TEXT_PRIMARY);
+        btn.setFocusPainted(false);
+        btn.setBorderPainted(false);
+        btn.setContentAreaFilled(false);
+        btn.setOpaque(false);
+        btn.setRolloverEnabled(true);
+        btn.setBorder(new EmptyBorder(7, 14, 7, 14));
+        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+    }
+
+    /**
+     * Styles a compact Question Palette grid tile so dynamic colors (Gray/Blue/Green/Amber)
+     * render consistently across Windows and cross-platform LookAndFeels.
+     */
+    public static void stylePaletteButton(JButton btn) {
+        if (btn == null) return;
+        btn.setUI(new ModernButtonUI(6, new Color(203, 213, 225)));
+        btn.setFocusPainted(false);
+        btn.setBorderPainted(false);
+        btn.setContentAreaFilled(false);
+        btn.setOpaque(false);
+        btn.setRolloverEnabled(true);
+        btn.setBorder(new EmptyBorder(6, 4, 6, 4));
+        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
     }
 }

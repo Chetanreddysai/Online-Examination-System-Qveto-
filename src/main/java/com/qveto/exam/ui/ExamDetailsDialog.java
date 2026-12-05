@@ -75,11 +75,7 @@ public class ExamDetailsDialog extends JDialog {
         scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 100));
 
         JButton closeBtn = new JButton("Close Preview");
-        closeBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        closeBtn.setForeground(Color.WHITE);
-        closeBtn.setBackground(AppConstants.COLOR_PRIMARY);
-        closeBtn.setFocusPainted(false);
-        closeBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.stylePrimaryButton(closeBtn, AppConstants.COLOR_PRIMARY);
         closeBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
         closeBtn.addActionListener(e -> dispose());
 

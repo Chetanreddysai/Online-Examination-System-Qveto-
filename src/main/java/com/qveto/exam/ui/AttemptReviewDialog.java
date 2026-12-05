@@ -208,12 +208,9 @@ public class AttemptReviewDialog extends JDialog {
         });
 
         inspectBtn = new JButton("🔍 Inspect Question");
+        UIStyleHelper.styleTintedButton(inspectBtn, new Color(239, 246, 255), AppConstants.COLOR_PRIMARY, new Color(191, 219, 254));
         inspectBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        inspectBtn.setForeground(AppConstants.COLOR_PRIMARY);
-        inspectBtn.setBackground(new Color(239, 246, 255));
-        inspectBtn.setFocusPainted(false);
         inspectBtn.setEnabled(false);
-        inspectBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         inspectBtn.addActionListener(e -> inspectSelectedQuestion());
 
         leftFilters.add(filterLbl);
@@ -299,16 +296,12 @@ public class AttemptReviewDialog extends JDialog {
         bottomBar.setOpaque(false);
 
         JButton summaryBtn = new JButton("📄 View Certified Scorecard");
+        UIStyleHelper.styleSecondaryButton(summaryBtn);
         summaryBtn.setFont(AppConstants.FONT_BODY);
-        summaryBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         summaryBtn.addActionListener(e -> showAttemptSummaryDialog());
 
         JButton closeBtn = new JButton("Close Report");
-        closeBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        closeBtn.setForeground(Color.WHITE);
-        closeBtn.setBackground(AppConstants.COLOR_PRIMARY);
-        closeBtn.setFocusPainted(false);
-        closeBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        UIStyleHelper.stylePrimaryButton(closeBtn, AppConstants.COLOR_PRIMARY);
         closeBtn.addActionListener(e -> dispose());
 
         bottomBar.add(summaryBtn, BorderLayout.WEST);
@@ -568,21 +561,18 @@ public class AttemptReviewDialog extends JDialog {
         JPanel leftNav = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         leftNav.setOpaque(false);
         JButton prevBtn = new JButton("← Previous");
+        UIStyleHelper.styleSecondaryButton(prevBtn);
         prevBtn.setFont(AppConstants.FONT_BODY);
-        prevBtn.setFocusPainted(false);
 
         JButton nextBtn = new JButton("Next →");
+        UIStyleHelper.styleSecondaryButton(nextBtn);
         nextBtn.setFont(AppConstants.FONT_BODY);
-        nextBtn.setFocusPainted(false);
 
         leftNav.add(prevBtn);
         leftNav.add(nextBtn);
 
         JButton closeBtn = new JButton("Close Review");
-        closeBtn.setFont(AppConstants.FONT_BODY_BOLD);
-        closeBtn.setForeground(Color.WHITE);
-        closeBtn.setBackground(AppConstants.COLOR_PRIMARY);
-        closeBtn.setFocusPainted(false);
+        UIStyleHelper.stylePrimaryButton(closeBtn, AppConstants.COLOR_PRIMARY);
         closeBtn.addActionListener(e -> dialog.dispose());
 
         bottomNav.add(leftNav, BorderLayout.WEST);
