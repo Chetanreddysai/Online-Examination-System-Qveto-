@@ -6,7 +6,9 @@ import com.qveto.exam.service.ExamService;
 import com.qveto.exam.ui.AdminDashboardPanel;
 import com.qveto.exam.ui.AttemptReviewDialog;
 import com.qveto.exam.ui.ExamResultPanel;
+import com.qveto.exam.ui.LoginPanel;
 import com.qveto.exam.ui.MainFrame;
+import com.qveto.exam.ui.RegisterPanel;
 import com.qveto.exam.ui.StudentDashboardPanel;
 import com.qveto.exam.ui.TimedExamPanel;
 import com.qveto.exam.ui.UIStyleHelper;
@@ -1150,5 +1152,47 @@ public class FrontendUITest {
                 collectButtons((Container) c, out);
             }
         }
+    }
+
+    public void testLoginAndRegisterAlignmentAndPasswordToggle() {
+        AuthService authService = new AuthService();
+        MainFrame frame = new MainFrame();
+        LoginPanel loginPanel = new LoginPanel(frame, authService);
+        RegisterPanel registerPanel = new RegisterPanel(frame, authService);
+
+        // 1. Verify field label groups share identical CENTER alignment (no half-shifted labels)
+        JPanel emailGroup = (JPanel) loginPanel.getEmailLabel().getParent();
+        JPanel passwordGroup = (JPanel) loginPanel.getPasswordLabel().getParent();
+        Assert.assertEquals(Component.CENTER_ALIGNMENT, emailGroup.getAlignmentX(), "Email group must align along center axis");
+        Assert.assertEquals(Component.CENTER_ALIGNMENT, passwordGroup.getAlignmentX(), "Password group must align along center axis");
+        Assert.assertEquals(SwingConstants.LEFT, loginPanel.getEmailLabel().getHorizontalAlignment(), "Email label must be left-aligned within its group");
+        Assert.assertEquals(SwingConstants.LEFT, loginPanel.getPasswordLabel().getHorizontalAlignment(), "Password label must be left-aligned within its group");
+
+        // 2. Verify LoginPanel Show/Hide password toggle
+        UIStyleHelper.PasswordToggleField loginToggle = loginPanel.getPasswordToggleField();
+        Assert.assertFalse(loginToggle.isPasswordVisible(), "Password must be masked initially");
+        Assert.assertTrue(loginPanel.getPasswordField().getEchoChar() != (char) 0, "Echo char must mask typed characters initially");
+        Assert.assertEquals("Show", loginToggle.getToggleButton().getText(), "Toggle button should read 'Show' initially");
+
+        loginToggle.getToggleButton().doClick();
+        Assert.assertTrue(loginToggle.isPasswordVisible(), "Clicking Show must reveal password characters");
+        Assert.assertEquals((char) 0, loginPanel.getPasswordField().getEchoChar(), "Echo char must be 0 when revealed");
+        Assert.assertEquals("Hide", loginToggle.getToggleButton().getText(), "Toggle button should read 'Hide' when visible");
+
+        // resetFields must clear inputs AND re-mask password
+        loginPanel.resetFields();
+        Assert.assertFalse(loginToggle.isPasswordVisible(), "resetFields() must re-mask password visibility");
+        Assert.assertTrue(loginPanel.getPasswordField().getEchoChar() != (char) 0, "Echo char must be restored after reset");
+        Assert.assertEquals("Show", loginToggle.getToggleButton().getText(), "Toggle text must reset to 'Show'");
+
+        // 3. Verify RegisterPanel password toggle
+        UIStyleHelper.PasswordToggleField regToggle = registerPanel.getPasswordToggleField();
+        Assert.assertFalse(regToggle.isPasswordVisible(), "Register password must start masked");
+        regToggle.getToggleButton().doClick();
+        Assert.assertTrue(regToggle.isPasswordVisible(), "Clicking Show in RegisterPanel must reveal password");
+        registerPanel.resetFields();
+        Assert.assertFalse(regToggle.isPasswordVisible(), "RegisterPanel resetFields() must re-mask password");
+
+        frame.dispose();
     }
 }
