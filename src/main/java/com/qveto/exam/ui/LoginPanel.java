@@ -26,6 +26,9 @@ public class LoginPanel extends JPanel {
 
     private JTextField emailField;
     private JPasswordField passwordField;
+    private JLabel emailLabel;
+    private JLabel passwordLabel;
+    private UIStyleHelper.PasswordToggleField passwordToggleField;
     private JLabel statusLabel;
     private JLabel dbStatusBadge;
 
@@ -65,28 +68,19 @@ public class LoginPanel extends JPanel {
         statusLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         // Email Field
-        JLabel emailLabel = new JLabel("Email Address");
-        emailLabel.setFont(AppConstants.FONT_BODY_BOLD);
-        emailLabel.setForeground(AppConstants.COLOR_TEXT_PRIMARY);
-        emailLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
+        emailLabel = new JLabel("Email Address");
         emailField = new JTextField();
         emailField.setFont(AppConstants.FONT_BODY);
         emailField.setPreferredSize(new Dimension(380, 38));
         emailField.setMaximumSize(new Dimension(380, 38));
         emailField.setBorder(UIStyleHelper.createRoundedInputBorder());
+        JPanel emailGroup = UIStyleHelper.createLabeledFieldGroup(emailLabel, emailField, 380);
 
-        // Password Field
-        JLabel passwordLabel = new JLabel("Password");
-        passwordLabel.setFont(AppConstants.FONT_BODY_BOLD);
-        passwordLabel.setForeground(AppConstants.COLOR_TEXT_PRIMARY);
-        passwordLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
+        // Password Field with Show/Hide Toggle
+        passwordLabel = new JLabel("Password");
         passwordField = new JPasswordField();
-        passwordField.setFont(AppConstants.FONT_BODY);
-        passwordField.setPreferredSize(new Dimension(380, 38));
-        passwordField.setMaximumSize(new Dimension(380, 38));
-        passwordField.setBorder(UIStyleHelper.createRoundedInputBorder());
+        passwordToggleField = new UIStyleHelper.PasswordToggleField(passwordField, 380, 38);
+        JPanel passwordGroup = UIStyleHelper.createLabeledFieldGroup(passwordLabel, passwordToggleField, 380);
 
         // Enter key submits login
         KeyAdapter enterSubmit = new KeyAdapter() {
@@ -161,14 +155,10 @@ public class LoginPanel extends JPanel {
         card.add(statusLabel);
         card.add(Box.createRigidArea(new Dimension(0, 12)));
 
-        card.add(emailLabel);
-        card.add(Box.createRigidArea(new Dimension(0, 4)));
-        card.add(emailField);
+        card.add(emailGroup);
         card.add(Box.createRigidArea(new Dimension(0, 14)));
 
-        card.add(passwordLabel);
-        card.add(Box.createRigidArea(new Dimension(0, 4)));
-        card.add(passwordField);
+        card.add(passwordGroup);
         card.add(Box.createRigidArea(new Dimension(0, 20)));
 
         card.add(signInButton);
@@ -218,9 +208,32 @@ public class LoginPanel extends JPanel {
     public void resetFields() {
         emailField.setText("");
         passwordField.setText("");
+        if (passwordToggleField != null) {
+            passwordToggleField.setPasswordVisible(false);
+        }
         statusLabel.setText(" ");
         boolean dbConnected = DBConnection.isDatabaseConnected();
         dbStatusBadge.setText(dbConnected ? "● MySQL Database Connected" : "● Offline / Standalone Demo Mode");
         dbStatusBadge.setForeground(dbConnected ? AppConstants.COLOR_SUCCESS : new Color(217, 119, 6));
+    }
+
+    public JLabel getEmailLabel() {
+        return emailLabel;
+    }
+
+    public JLabel getPasswordLabel() {
+        return passwordLabel;
+    }
+
+    public JTextField getEmailField() {
+        return emailField;
+    }
+
+    public JPasswordField getPasswordField() {
+        return passwordField;
+    }
+
+    public UIStyleHelper.PasswordToggleField getPasswordToggleField() {
+        return passwordToggleField;
     }
 }

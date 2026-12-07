@@ -394,4 +394,81 @@ public final class UIStyleHelper {
         btn.setBorder(new EmptyBorder(6, 4, 6, 4));
         btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
     }
+
+    /**
+     * Wraps a field label and input component in a centered BorderLayout group
+     * so labels align flush with the left edge of inputs inside BoxLayout cards.
+     */
+    public static JPanel createLabeledFieldGroup(JLabel label, JComponent inputComponent, int width) {
+        JPanel group = new JPanel(new BorderLayout(0, 5));
+        group.setOpaque(false);
+        group.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        if (label != null) {
+            label.setFont(AppConstants.FONT_BODY_BOLD);
+            label.setForeground(AppConstants.COLOR_TEXT_PRIMARY);
+            label.setHorizontalAlignment(SwingConstants.LEFT);
+            group.add(label, BorderLayout.NORTH);
+        }
+        if (inputComponent != null) {
+            group.add(inputComponent, BorderLayout.CENTER);
+        }
+
+        int prefHeight = group.getPreferredSize().height;
+        group.setPreferredSize(new Dimension(width, prefHeight));
+        group.setMaximumSize(new Dimension(width, prefHeight));
+        return group;
+    }
+
+    /**
+     * Reusable password field container with an integrated Show/Hide visibility toggle button.
+     */
+    public static class PasswordToggleField extends JPanel {
+        private final JPasswordField passwordField;
+        private final JButton toggleButton;
+        private final char defaultEchoChar;
+        private boolean passwordVisible = false;
+
+        public PasswordToggleField(JPasswordField passwordField, int width, int height) {
+            this.passwordField = passwordField;
+            this.defaultEchoChar = passwordField.getEchoChar() != 0 ? passwordField.getEchoChar() : '\u2022';
+
+            setLayout(new BorderLayout(6, 0));
+            setOpaque(false);
+            setAlignmentX(Component.CENTER_ALIGNMENT);
+            setPreferredSize(new Dimension(width, height));
+            setMaximumSize(new Dimension(width, height));
+
+            passwordField.setFont(AppConstants.FONT_BODY);
+            passwordField.setBorder(createRoundedInputBorder());
+
+            toggleButton = new JButton("Show");
+            styleSecondaryButton(toggleButton);
+            toggleButton.setFont(AppConstants.FONT_SMALL);
+            toggleButton.setPreferredSize(new Dimension(68, height));
+            toggleButton.setToolTipText("Show or hide password characters");
+            toggleButton.addActionListener(e -> setPasswordVisible(!passwordVisible));
+
+            add(passwordField, BorderLayout.CENTER);
+            add(toggleButton, BorderLayout.EAST);
+        }
+
+        public void setPasswordVisible(boolean visible) {
+            this.passwordVisible = visible;
+            passwordField.setEchoChar(visible ? (char) 0 : defaultEchoChar);
+            toggleButton.setText(visible ? "Hide" : "Show");
+        }
+
+        public boolean isPasswordVisible() {
+            return passwordVisible;
+        }
+
+        public JPasswordField getPasswordField() {
+            return passwordField;
+        }
+
+        public JButton getToggleButton() {
+            return toggleButton;
+        }
+    }
 }

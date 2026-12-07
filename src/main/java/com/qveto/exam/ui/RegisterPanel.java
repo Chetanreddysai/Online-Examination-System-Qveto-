@@ -21,6 +21,8 @@ public class RegisterPanel extends JPanel {
     private JTextField emailField;
     private JPasswordField passwordField;
     private JPasswordField confirmPasswordField;
+    private UIStyleHelper.PasswordToggleField passwordToggleField;
+    private UIStyleHelper.PasswordToggleField confirmToggleField;
     private JTextField phoneField;
     private JLabel statusLabel;
 
@@ -60,8 +62,10 @@ public class RegisterPanel extends JPanel {
         // Fields
         nameField = createStyledTextField();
         emailField = createStyledTextField();
-        passwordField = createStyledPasswordField();
-        confirmPasswordField = createStyledPasswordField();
+        passwordField = new JPasswordField();
+        confirmPasswordField = new JPasswordField();
+        passwordToggleField = new UIStyleHelper.PasswordToggleField(passwordField, 400, 36);
+        confirmToggleField = new UIStyleHelper.PasswordToggleField(confirmPasswordField, 400, 36);
         phoneField = createStyledTextField();
 
         // Register Button
@@ -95,29 +99,19 @@ public class RegisterPanel extends JPanel {
         card.add(statusLabel);
         card.add(Box.createRigidArea(new Dimension(0, 10)));
 
-        card.add(createFieldLabel("Full Legal Name"));
-        card.add(Box.createRigidArea(new Dimension(0, 2)));
-        card.add(nameField);
+        card.add(UIStyleHelper.createLabeledFieldGroup(new JLabel("Full Legal Name"), nameField, 400));
         card.add(Box.createRigidArea(new Dimension(0, 10)));
 
-        card.add(createFieldLabel("Email Address"));
-        card.add(Box.createRigidArea(new Dimension(0, 2)));
-        card.add(emailField);
+        card.add(UIStyleHelper.createLabeledFieldGroup(new JLabel("Email Address"), emailField, 400));
         card.add(Box.createRigidArea(new Dimension(0, 10)));
 
-        card.add(createFieldLabel("Mobile Phone (Optional)"));
-        card.add(Box.createRigidArea(new Dimension(0, 2)));
-        card.add(phoneField);
+        card.add(UIStyleHelper.createLabeledFieldGroup(new JLabel("Mobile Phone (Optional)"), phoneField, 400));
         card.add(Box.createRigidArea(new Dimension(0, 10)));
 
-        card.add(createFieldLabel("Password (Min. 6 characters)"));
-        card.add(Box.createRigidArea(new Dimension(0, 2)));
-        card.add(passwordField);
+        card.add(UIStyleHelper.createLabeledFieldGroup(new JLabel("Password (Min. 6 characters)"), passwordToggleField, 400));
         card.add(Box.createRigidArea(new Dimension(0, 10)));
 
-        card.add(createFieldLabel("Confirm Password"));
-        card.add(Box.createRigidArea(new Dimension(0, 2)));
-        card.add(confirmPasswordField);
+        card.add(UIStyleHelper.createLabeledFieldGroup(new JLabel("Confirm Password"), confirmToggleField, 400));
         card.add(Box.createRigidArea(new Dimension(0, 18)));
 
         card.add(registerBtn);
@@ -127,25 +121,8 @@ public class RegisterPanel extends JPanel {
         add(card);
     }
 
-    private JLabel createFieldLabel(String text) {
-        JLabel label = new JLabel(text);
-        label.setFont(AppConstants.FONT_BODY_BOLD);
-        label.setForeground(AppConstants.COLOR_TEXT_PRIMARY);
-        label.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return label;
-    }
-
     private JTextField createStyledTextField() {
         JTextField field = new JTextField();
-        field.setFont(AppConstants.FONT_BODY);
-        field.setPreferredSize(new Dimension(400, 36));
-        field.setMaximumSize(new Dimension(400, 36));
-        field.setBorder(UIStyleHelper.createRoundedInputBorder());
-        return field;
-    }
-
-    private JPasswordField createStyledPasswordField() {
-        JPasswordField field = new JPasswordField();
         field.setFont(AppConstants.FONT_BODY);
         field.setPreferredSize(new Dimension(400, 36));
         field.setMaximumSize(new Dimension(400, 36));
@@ -183,7 +160,13 @@ public class RegisterPanel extends JPanel {
         emailField.setText("");
         passwordField.setText("");
         confirmPasswordField.setText("");
+        if (passwordToggleField != null) passwordToggleField.setPasswordVisible(false);
+        if (confirmToggleField != null) confirmToggleField.setPasswordVisible(false);
         phoneField.setText("");
         statusLabel.setText(" ");
+    }
+
+    public UIStyleHelper.PasswordToggleField getPasswordToggleField() {
+        return passwordToggleField;
     }
 }
