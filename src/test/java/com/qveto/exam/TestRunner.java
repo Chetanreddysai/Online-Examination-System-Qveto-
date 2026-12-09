@@ -1,6 +1,10 @@
 package com.qveto.exam;
 
+import com.qveto.exam.service.OfflineDataStore;
+
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,7 +13,11 @@ import java.util.List;
  */
 public class TestRunner {
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        Path isolatedTestStore = Files.createTempFile("qveto_test_runner_store_", ".json");
+        Files.deleteIfExists(isolatedTestStore);
+        System.setProperty(OfflineDataStore.STORE_PATH_PROPERTY, isolatedTestStore.toString());
+
         System.out.println("========================================================");
         System.out.println("   Running Qveto Online Examination System Unit Tests   ");
         System.out.println("========================================================");
@@ -25,6 +33,7 @@ public class TestRunner {
         testClasses.add(FrontendUITest.class);
         testClasses.add(ResultReportingTest.class);
         testClasses.add(WebServerTest.class);
+        testClasses.add(OfflinePersistenceTest.class);
 
         int total = 0;
         int passed = 0;
@@ -59,8 +68,13 @@ public class TestRunner {
         System.out.println("  Failed Tests: " + failed);
         System.out.println("========================================================");
 
+        try {
+            Files.deleteIfExists(isolatedTestStore);
+        } catch (Exception ignored) {}
+
         if (failed > 0) {
             System.exit(1);
         }
+        System.exit(0);
     }
 }
