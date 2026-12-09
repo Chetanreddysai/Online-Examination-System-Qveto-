@@ -9,36 +9,14 @@ import com.qveto.exam.util.SessionManager;
 import com.qveto.exam.validation.InputValidator;
 import com.qveto.exam.validation.ValidationResult;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
 /**
  * Service orchestrating authentication, registration, and session initialization.
- * Integrates JDBC UserDAO with an in-memory synthetic fallback for seamless offline
- * demo capabilities when the MySQL server is not locally running.
+ * Integrates JDBC UserDAO with OfflineDataStore (disk-persisted JSON fallback)
+ * when the MySQL server is not locally running.
  */
 public class AuthService {
 
     private final UserDAO userDAO;
-
-    // In-memory fallback accounts for offline demonstration
-    private static final Map<String, User> mockUsers = new ConcurrentHashMap<>();
-    private static final Map<String, String> mockPasswords = new ConcurrentHashMap<>();
-
-    static {
-        // Initialize default demo users matching seed.sql
-        User admin = new User(1, "System Administrator", "admin@qveto.com", Role.ADMIN, "+91 98765 00001");
-        mockUsers.put(admin.getEmail(), admin);
-        mockPasswords.put(admin.getEmail(), "Admin@123");
-
-        User student1 = new User(2, "Aarav Patel", "student1@qveto.com", Role.STUDENT, "+91 98765 00002");
-        mockUsers.put(student1.getEmail(), student1);
-        mockPasswords.put(student1.getEmail(), "Student@123");
-
-        User student2 = new User(3, "Diya Sharma", "student2@qveto.com", Role.STUDENT, "+91 98765 00003");
-        mockUsers.put(student2.getEmail(), student2);
-        mockPasswords.put(student2.getEmail(), "Student@123");
-    }
 
     public AuthService() {
         this.userDAO = new UserDAO();
@@ -46,6 +24,19 @@ public class AuthService {
 
     public AuthService(UserDAO userDAO) {
         this.userDAO = userDAO;
+    }
+
+    private OfflineDataStore store() {
+        return OfflineDataStore.getInstance();
+    }
+
+    private User findOfflineUserById(int userId) {
+        for (User u : store().users().values()) {
+            if (u.getUserId() == userId) {
+                return u;
+            }
+        }
+        return null;
     }
 
     /**
@@ -71,11 +62,14 @@ public class AuthService {
             }
         }
 
-        // 2. Offline / Demo Fallback
-        User mockUser = mockUsers.get(normalizedEmail);
+        // 2. Offline / Standalone Persistent Fallback
+        User mockUser = store().users().get(normalizedEmail);
         if (mockUser != null) {
-            String expectedPass = mockPasswords.get(normalizedEmail);
-            if (expectedPass != null && (expectedPass.equals(password) || PasswordUtil.verify(password, PasswordUtil.hash(expectedPass)))) {
+            String expectedHash = store().passwordHashes().get(normalizedEmail);
+            if (expectedHash == null || expectedHash.isEmpty()) {
+                expectedHash = mockUser.getPasswordHash();
+            }
+            if (expectedHash != null && PasswordUtil.verify(password, expectedHash)) {
                 SessionManager.setCurrentUser(mockUser);
                 return mockUser;
             }
@@ -95,7 +89,7 @@ public class AuthService {
 
         String normalizedEmail = email.trim().toLowerCase();
 
-        // Check uniqueness in live database or mock store
+        // Check uniqueness in live database or offline store
         if (DBConnection.isDatabaseConnected()) {
             if (userDAO.findByEmail(normalizedEmail) != null) {
                 return ValidationResult.failure("An account with this email already exists.");
@@ -109,15 +103,17 @@ public class AuthService {
             return ValidationResult.success();
         }
 
-        // Offline Fallback Registration
-        if (mockUsers.containsKey(normalizedEmail)) {
+        // Offline Fallback Registration (persisted to local JSON store)
+        if (store().users().containsKey(normalizedEmail)) {
             return ValidationResult.failure("An account with this email already exists.");
         }
 
-        int newId = mockUsers.size() + 10;
-        User newUser = new User(newId, fullName.trim(), normalizedEmail, Role.STUDENT, phone != null ? phone.trim() : null);
-        mockUsers.put(normalizedEmail, newUser);
-        mockPasswords.put(normalizedEmail, password);
+        int newId = store().nextUserId();
+        String hash = PasswordUtil.hash(password);
+        User newUser = new User(newId, fullName.trim(), normalizedEmail, hash, Role.STUDENT, phone != null ? phone.trim() : null, null);
+        store().users().put(normalizedEmail, newUser);
+        store().passwordHashes().put(normalizedEmail, hash);
+        store().save();
 
         return ValidationResult.success();
     }
@@ -130,26 +126,29 @@ public class AuthService {
             return ValidationResult.failure("Full name must be at least 2 characters.");
         }
 
+        String trimmedName = fullName.trim();
+        String trimmedPhone = phone != null ? phone.trim() : null;
+
         User current = SessionManager.getCurrentUser();
         if (current != null && current.getUserId() == userId) {
-            current.setFullName(fullName.trim());
-            current.setPhone(phone != null ? phone.trim() : null);
+            current.setFullName(trimmedName);
+            current.setPhone(trimmedPhone);
         }
 
         if (DBConnection.isDatabaseConnected()) {
-            boolean updated = userDAO.updateProfile(userId, fullName, phone);
+            boolean updated = userDAO.updateProfile(userId, trimmedName, trimmedPhone);
             if (!updated) {
                 return ValidationResult.failure("Database error while updating profile.");
             }
+            return ValidationResult.success();
         }
 
-        // Also update in-memory mock store if found
-        for (User u : mockUsers.values()) {
-            if (u.getUserId() == userId) {
-                u.setFullName(fullName.trim());
-                u.setPhone(phone != null ? phone.trim() : null);
-                break;
-            }
+        // Update offline store and persist to disk
+        User offlineUser = findOfflineUserById(userId);
+        if (offlineUser != null) {
+            offlineUser.setFullName(trimmedName);
+            offlineUser.setPhone(trimmedPhone);
+            store().save();
         }
 
         return ValidationResult.success();
@@ -170,7 +169,10 @@ public class AuthService {
         }
 
         User current = SessionManager.getCurrentUser();
-        String userEmail = current != null ? current.getEmail() : null;
+        User offlineUser = findOfflineUserById(userId);
+        String userEmail = (current != null && current.getUserId() == userId)
+                ? current.getEmail()
+                : (offlineUser != null ? offlineUser.getEmail() : null);
 
         // Verify old password
         if (DBConnection.isDatabaseConnected() && userEmail != null) {
@@ -182,22 +184,32 @@ public class AuthService {
             if (!changed) {
                 return ValidationResult.failure("Database error while updating password.");
             }
-            if (current != null) {
+            if (current != null && current.getUserId() == userId) {
                 current.setPasswordHash(PasswordUtil.hash(newPassword));
             }
             return ValidationResult.success();
         }
 
-        // Offline Fallback Verification
+        // Offline Fallback Verification & Persistent Save
         if (userEmail != null) {
-            String stored = mockPasswords.get(userEmail);
-            if (stored == null || !stored.equals(oldPassword)) {
+            String normalizedEmail = userEmail.trim().toLowerCase();
+            String storedHash = store().passwordHashes().get(normalizedEmail);
+            if ((storedHash == null || storedHash.isEmpty()) && offlineUser != null) {
+                storedHash = offlineUser.getPasswordHash();
+            }
+            if (storedHash == null || !PasswordUtil.verify(oldPassword, storedHash)) {
                 return ValidationResult.failure("Current password is incorrect.");
             }
-            mockPasswords.put(userEmail, newPassword);
-            if (current != null) {
-                current.setPasswordHash(PasswordUtil.hash(newPassword));
+
+            String newHash = PasswordUtil.hash(newPassword);
+            store().passwordHashes().put(normalizedEmail, newHash);
+            if (offlineUser != null) {
+                offlineUser.setPasswordHash(newHash);
             }
+            if (current != null && current.getUserId() == userId) {
+                current.setPasswordHash(newHash);
+            }
+            store().save();
             return ValidationResult.success();
         }
 

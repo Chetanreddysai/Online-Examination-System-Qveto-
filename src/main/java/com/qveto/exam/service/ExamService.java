@@ -14,9 +14,13 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Service managing examination workflows, question banks, scoring, and history.
+ * Delegates to JDBC DAOs when MySQL is reachable and falls back to OfflineDataStore
+ * (disk-persisted JSON snapshot) in Standalone / Offline Mode.
  */
 public class ExamService {
 
@@ -25,64 +29,15 @@ public class ExamService {
     private final AttemptDAO attemptDAO;
     private final ResultDAO resultDAO;
 
-    // Fallback data for offline mode
-    private static final List<Exam> mockExams = new ArrayList<>();
-    private static final Map<Integer, List<Question>> mockExamQuestions = new HashMap<>();
-    private static final List<Question> mockStandaloneQuestions = new ArrayList<>();
-    private static final List<ExamResult> mockResults = new ArrayList<>();
-    private static final Map<Integer, Map<Integer, String>> mockAttemptAnswers = new HashMap<>();
-
-    static {
-        Exam ex1 = new Exam(1, "Java Core & Swing Fundamentals",
-                "Timed assessment evaluating core Java concepts, OOP, multithreading, and Swing GUI architecture.",
-                15, 5, 50.00, 50.00, true);
-        Exam ex2 = new Exam(2, "Database Management Systems & SQL",
-                "Comprehensive assessment covering relational databases, normalization, SQL queries, and JDBC transactions.",
-                20, 5, 50.00, 50.00, true);
-        mockExams.add(ex1);
-        mockExams.add(ex2);
-
-        List<Question> javaQuestions = Arrays.asList(
-                new Question(1, "Java", "Which of the following is NOT a Java primitive data type?", "int", "boolean", "String", "char", "C", 10.0),
-                new Question(2, "Java", "Which keyword is used to prevent method overriding in Java?", "static", "final", "abstract", "protected", "B", 10.0),
-                new Question(3, "Java", "What is the default layout manager for a Swing JFrame content pane?", "FlowLayout", "BorderLayout", "GridLayout", "CardLayout", "B", 10.0),
-                new Question(4, "Java", "Which interface must a class implement to be executed as a background thread?", "Runnable", "Comparable", "Serializable", "Cloneable", "A", 10.0),
-                new Question(5, "Java", "Which package contains the Java Swing components like JFrame and JButton?", "java.awt", "javax.swing", "java.util", "java.lang", "B", 10.0)
-        );
-        mockExamQuestions.put(1, javaQuestions);
-
-        List<Question> dbQuestions = Arrays.asList(
-                new Question(6, "DBMS", "Which SQL clause is used to filter records resulting from a GROUP BY statement?", "WHERE", "ORDER BY", "HAVING", "JOIN", "C", 10.0),
-                new Question(7, "DBMS", "Which JDBC interface is used to execute parameterized SQL queries securely?", "Statement", "PreparedStatement", "CallableStatement", "ResultSet", "B", 10.0),
-                new Question(8, "DBMS", "What type of relationship exists between an Exam and Question when a question can belong to multiple exams?", "One-to-One", "One-to-Many", "Many-to-Many", "Self-Referencing", "C", 10.0),
-                new Question(9, "DBMS", "Which constraint ensures that all values in a database column are unique?", "PRIMARY KEY", "NOT NULL", "UNIQUE", "FOREIGN KEY", "C", 10.0),
-                new Question(10, "DBMS", "What does ACID stand for in database transaction management?", "Atomicity, Consistency, Isolation, Durability", "Accuracy, Concurrency, Integrity, Durability", "Atomicity, Compatibility, Isolation, Dependency", "Access, Consistency, Indexing, Data", "A", 10.0)
-        );
-        mockExamQuestions.put(2, dbQuestions);
-
-        // Seed initial mock exam results
-        ExamResult r1 = new ExamResult(1, 1, 2, 1, 5, 5, 4, 1, 40.0, 50.0, 80.0, true, new java.sql.Timestamp(System.currentTimeMillis() - 7200000));
-        r1.setExamTitle("Java Core & Swing Fundamentals");
-        r1.setStudentName("Aarav Patel");
-        mockResults.add(r1);
-        Map<Integer, String> r1Answers = new HashMap<>();
-        r1Answers.put(1, "C"); r1Answers.put(2, "B"); r1Answers.put(3, "B"); r1Answers.put(4, "A"); r1Answers.put(5, "A");
-        mockAttemptAnswers.put(1, r1Answers);
-
-        ExamResult r2 = new ExamResult(2, 2, 3, 2, 5, 5, 5, 0, 50.0, 50.0, 100.0, true, new java.sql.Timestamp(System.currentTimeMillis() - 3600000));
-        r2.setExamTitle("Database Management Systems & SQL");
-        r2.setStudentName("Diya Sharma");
-        mockResults.add(r2);
-        Map<Integer, String> r2Answers = new HashMap<>();
-        r2Answers.put(6, "C"); r2Answers.put(7, "B"); r2Answers.put(8, "C"); r2Answers.put(9, "C"); r2Answers.put(10, "A");
-        mockAttemptAnswers.put(2, r2Answers);
-    }
-
     public ExamService() {
         this.examDAO = new ExamDAO();
         this.questionDAO = new QuestionDAO();
         this.attemptDAO = new AttemptDAO();
         this.resultDAO = new ResultDAO();
+    }
+
+    private OfflineDataStore store() {
+        return OfflineDataStore.getInstance();
     }
 
     public List<Exam> getAvailableExams() {
@@ -92,7 +47,7 @@ public class ExamService {
                 return exams;
             }
         }
-        return new ArrayList<>(mockExams);
+        return new ArrayList<>(store().exams());
     }
 
     public List<Question> getQuestionsForExam(int examId) {
@@ -102,7 +57,8 @@ public class ExamService {
                 return questions;
             }
         }
-        return mockExamQuestions.getOrDefault(examId, Collections.emptyList());
+        List<Question> list = store().examQuestions().get(examId);
+        return list != null ? new ArrayList<>(list) : Collections.emptyList();
     }
 
     /**
@@ -115,8 +71,8 @@ public class ExamService {
                 return questions;
             }
         }
-        List<Question> all = new ArrayList<>(mockStandaloneQuestions);
-        for (List<Question> list : mockExamQuestions.values()) {
+        List<Question> all = new ArrayList<>(store().standaloneQuestions());
+        for (List<Question> list : store().examQuestions().values()) {
             for (Question q : list) {
                 if (!all.contains(q)) {
                     all.add(q);
@@ -150,13 +106,15 @@ public class ExamService {
             if (!created) {
                 return ValidationResult.failure("Database error while creating exam.");
             }
+            return ValidationResult.success();
         }
 
-        // Keep mock store synchronized
+        // Offline persistent store
         if (exam.getExamId() <= 0) {
-            exam.setExamId(mockExams.size() + 10);
+            exam.setExamId(store().nextExamId());
         }
-        mockExams.add(exam);
+        store().exams().add(exam);
+        store().save();
         return ValidationResult.success();
     }
 
@@ -190,17 +148,19 @@ public class ExamService {
                 int order = questionDAO.getQuestionsForExam(targetExamId).size() + 1;
                 questionDAO.linkQuestionToExam(targetExamId, question.getQuestionId(), order);
             }
+            return ValidationResult.success();
         }
 
-        // Keep mock store synchronized
+        // Offline persistent store
         if (question.getQuestionId() <= 0) {
-            question.setQuestionId(200 + (int)(System.currentTimeMillis() % 1000));
+            question.setQuestionId(store().nextQuestionId());
         }
         if (targetExamId != null && targetExamId > 0) {
-            mockExamQuestions.computeIfAbsent(targetExamId, k -> new ArrayList<>()).add(question);
+            store().examQuestions().computeIfAbsent(targetExamId, k -> new CopyOnWriteArrayList<>()).add(question);
         } else {
-            mockStandaloneQuestions.add(question);
+            store().standaloneQuestions().add(question);
         }
+        store().save();
 
         return ValidationResult.success();
     }
@@ -209,13 +169,22 @@ public class ExamService {
      * Toggles an exam's active status between active and inactive.
      */
     public boolean toggleExamStatus(int examId) {
-        for (Exam ex : mockExams) {
+        if (DBConnection.isDatabaseConnected()) {
+            for (Exam ex : getAvailableExams()) {
+                if (ex.getExamId() == examId) {
+                    boolean newStatus = !ex.isActive();
+                    ex.setActive(newStatus);
+                    examDAO.toggleActive(examId, newStatus);
+                    return true;
+                }
+            }
+            return false;
+        }
+        for (Exam ex : store().exams()) {
             if (ex.getExamId() == examId) {
                 boolean newStatus = !ex.isActive();
                 ex.setActive(newStatus);
-                if (DBConnection.isDatabaseConnected()) {
-                    examDAO.toggleActive(examId, newStatus);
-                }
+                store().save();
                 return true;
             }
         }
@@ -233,7 +202,7 @@ public class ExamService {
             }
         }
         ExamAttempt mockAttempt = new ExamAttempt();
-        mockAttempt.setAttemptId(1000 + (int)(System.currentTimeMillis() % 10000));
+        mockAttempt.setAttemptId(store().nextAttemptId());
         mockAttempt.setUserId(userId);
         mockAttempt.setExamId(examId);
         mockAttempt.setStatus(AttemptStatus.IN_PROGRESS);
@@ -248,12 +217,13 @@ public class ExamService {
         if (DBConnection.isDatabaseConnected()) {
             return attemptDAO.saveAnswer(attemptId, questionId, selectedOption);
         }
-        Map<Integer, String> answers = mockAttemptAnswers.computeIfAbsent(attemptId, k -> new HashMap<>());
+        Map<Integer, String> answers = store().attemptAnswers().computeIfAbsent(attemptId, k -> new ConcurrentHashMap<>());
         if (selectedOption != null && !selectedOption.trim().isEmpty()) {
             answers.put(questionId, selectedOption.trim());
         } else {
             answers.remove(questionId);
         }
+        store().save();
         return true;
     }
 
@@ -313,20 +283,28 @@ public class ExamService {
                 new java.sql.Timestamp(System.currentTimeMillis())
         );
         result.setExamTitle(exam.getTitle());
+        for (User u : store().users().values()) {
+            if (u.getUserId() == userId) {
+                result.setStudentName(u.getFullName());
+                break;
+            }
+        }
 
         if (DBConnection.isDatabaseConnected()) {
             resultDAO.saveResult(result);
             AttemptStatus status = (submissionType == SubmissionType.AUTO_TIMEOUT)
                     ? AttemptStatus.TIMED_OUT : AttemptStatus.SUBMITTED;
             attemptDAO.completeAttempt(attemptId, submissionType, status, totalScore, percentage, passed);
+            return result;
         }
 
-        // Keep mock/offline history synchronized
+        // Persist offline submission to local JSON store
         if (result.getResultId() <= 0) {
-            result.setResultId(mockResults.size() + 10);
+            result.setResultId(store().nextResultId());
         }
-        mockResults.add(0, result);
-        mockAttemptAnswers.put(attemptId, new HashMap<>(selectedAnswers));
+        store().results().add(0, result);
+        store().attemptAnswers().put(attemptId, new ConcurrentHashMap<>(selectedAnswers));
+        store().save();
 
         return result;
     }
@@ -349,7 +327,7 @@ public class ExamService {
             }
         }
         List<ExamResult> userHistory = new ArrayList<>();
-        for (ExamResult r : mockResults) {
+        for (ExamResult r : store().results()) {
             if (r.getUserId() == userId) {
                 userHistory.add(r);
             }
@@ -367,7 +345,7 @@ public class ExamService {
                 return results;
             }
         }
-        return new ArrayList<>(mockResults);
+        return new ArrayList<>(store().results());
     }
 
     /**
@@ -380,7 +358,8 @@ public class ExamService {
                 return dbAnswers;
             }
         }
-        return mockAttemptAnswers.getOrDefault(attemptId, Collections.emptyMap());
+        Map<Integer, String> saved = store().attemptAnswers().get(attemptId);
+        return saved != null ? new HashMap<>(saved) : Collections.emptyMap();
     }
 
     /**

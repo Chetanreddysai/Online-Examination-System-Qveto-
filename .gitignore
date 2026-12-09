@@ -36,3 +36,6 @@ desktop.ini
 # Environment and sensitive configurations
 *.env
 # Keep db.properties.example in version control; local overrides can be ignored if desired
+
+# Local standalone offline persistence store
+data/
