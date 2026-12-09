@@ -24,6 +24,7 @@ public class TestRunner {
         testClasses.add(TimedExamWorkflowTest.class);
         testClasses.add(FrontendUITest.class);
         testClasses.add(ResultReportingTest.class);
+        testClasses.add(WebServerTest.class);
 
         int total = 0;
         int passed = 0;
