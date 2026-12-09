@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Qveto Online Examination System</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div id="app">
+        <!-- Auth Views -->
+        <section id="view-login" class="auth-wrapper view active">
+            <div class="auth-card">
+                <div class="brand-badge">QVETO</div>
+                <h1 class="auth-title">Online Examination Portal</h1>
+                <p class="auth-subtitle">Qveto Assessment &amp; Certification Platform</p>
+                <div id="login-status" class="alert hidden"></div>
+
+                <form id="login-form" class="form-stack">
+                    <div class="field-group">
+                        <label for="login-email">Email Address</label>
+                        <input id="login-email" type="email" placeholder="name@qveto.com" autocomplete="username" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="login-password">Password</label>
+                        <div class="password-wrap">
+                            <input id="login-password" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+                            <button type="button" class="btn btn-secondary btn-sm toggle-pass-btn" data-target="login-password">Show</button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block btn-lg">Sign In</button>
+                </form>
+
+                <button type="button" id="goto-register-btn" class="btn-link">Need an account? Register as Student</button>
+
+                <div class="demo-box">
+                    <span class="demo-label">Quick Test Credentials:</span>
+                    <div class="demo-actions">
+                        <button type="button" id="demo-admin-btn" class="btn btn-secondary btn-sm">Fill Demo Admin</button>
+                        <button type="button" id="demo-student-btn" class="btn btn-secondary btn-sm">Fill Demo Student</button>
+                    </div>
+                </div>
+
+                <div id="db-status-badge" class="db-badge offline">● Checking connection...</div>
+            </div>
+        </section>
+
+        <section id="view-register" class="auth-wrapper view">
+            <div class="auth-card auth-card-wide">
+                <h1 class="auth-title">Create Student Account</h1>
+                <p class="auth-subtitle">Join Qveto Examination System to attend assessments</p>
+                <div id="register-status" class="alert hidden"></div>
+
+                <form id="register-form" class="form-stack">
+                    <div class="field-group">
+                        <label for="reg-name">Full Legal Name</label>
+                        <input id="reg-name" type="text" placeholder="e.g., Aarav Patel" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="reg-email">Email Address</label>
+                        <input id="reg-email" type="email" placeholder="you@example.com" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="reg-phone">Mobile Phone (Optional)</label>
+                        <input id="reg-phone" type="tel" placeholder="+91 98765 43210">
+                    </div>
+                    <div class="field-group">
+                        <label for="reg-password">Password (Min. 6 characters)</label>
+                        <div class="password-wrap">
+                            <input id="reg-password" type="password" placeholder="Minimum 6 characters" required>
+                            <button type="button" class="btn btn-secondary btn-sm toggle-pass-btn" data-target="reg-password">Show</button>
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label for="reg-confirm">Confirm Password</label>
+                        <div class="password-wrap">
+                            <input id="reg-confirm" type="password" placeholder="Re-enter password" required>
+                            <button type="button" class="btn btn-secondary btn-sm toggle-pass-btn" data-target="reg-confirm">Show</button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-teal btn-block btn-lg">Create Account</button>
+                </form>
+
+                <button type="button" id="goto-login-btn" class="btn-link">← Back to Sign In</button>
+            </div>
+        </section>
+
+        <!-- Student Dashboard View -->
+        <section id="view-student" class="portal-wrapper view">
+            <header class="topbar topbar-teal">
+                <div class="topbar-brand">Qveto Candidate Portal — Online Examination Assessment</div>
+                <div class="topbar-actions">
+                    <span id="student-topbar-name" class="user-chip">Candidate: Student</span>
+                    <button type="button" id="student-profile-btn" class="btn btn-light btn-sm">👤 My Profile &amp; Security</button>
+                    <button type="button" id="student-logout-btn" class="btn btn-light btn-sm">Sign Out</button>
+                </div>
+            </header>
+
+            <main class="container">
+                <div class="card welcome-banner">
+                    <div>
+                        <h2>Welcome to your Assessment Dashboard</h2>
+                        <p id="student-meta-sub" class="muted">Candidate Email: - | Role: Student</p>
+                    </div>
+                    <div id="student-db-pill" class="pill pill-amber">Standalone Demo</div>
+                </div>
+
+                <div class="tabs-bar">
+                    <button type="button" class="tab-btn active" data-student-tab="exams">Available Examinations</button>
+                    <button type="button" class="tab-btn" data-student-tab="history">My Assessment History &amp; Reports</button>
+                </div>
+
+                <!-- Student Tab 1: Exams Catalog + Guidelines -->
+                <div id="student-tab-exams" class="tab-pane active">
+                    <div class="split-grid">
+                        <div class="card">
+                            <div class="card-header-row">
+                                <h3>Available Assessments</h3>
+                            </div>
+                            <div class="toolbar">
+                                <input id="student-exam-search" type="search" placeholder="🔍 Filter examinations by title or keyword...">
+                            </div>
+                            <div class="table-wrap">
+                                <table class="modern-table">
+                                    <thead>
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Assessment Title</th>
+                                            <th>Duration</th>
+                                            <th>Questions</th>
+                                            <th>Max Marks</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="student-exams-tbody"></tbody>
+                                </table>
+                                <div id="student-exams-empty" class="empty-state hidden">
+                                    <div class="empty-icon">📚</div>
+                                    <h4>No Matching Examinations Found</h4>
+                                    <p>Try clearing your search filter or check back once instructors publish new tests.</p>
+                                </div>
+                            </div>
+                            <div class="card-footer-actions">
+                                <button type="button" id="preview-exam-btn" class="btn btn-secondary">📋 View Details &amp; Syllabus</button>
+                                <button type="button" id="start-exam-btn" class="btn btn-primary">Start Assessment</button>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <h3 class="text-teal">Examination Guidelines &amp; Policy</h3>
+                            <ol class="guidelines-list">
+                                <li><strong>Timed Assessments:</strong> Every examination runs with a strict real-time countdown timer.</li>
+                                <li><strong>Continuous Answer Persistence:</strong> Every option selection autosaves immediately to the Java backend as you navigate.</li>
+                                <li><strong>Auto-Submission at Expiry:</strong> When the timer reaches <code>00:00</code>, inputs lock automatically and submit for grading.</li>
+                                <li><strong>Manual Submission:</strong> You may finish and submit early after confirming a pre-submission summary.</li>
+                                <li><strong>Post-Submission Integrity:</strong> Once submitted or expired, answer changes are permanently prohibited.</li>
+                                <li><strong>Immediate Scorecard &amp; Review:</strong> Your score, percentage, pass/fail status, and question rationale render immediately upon grading.</li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Student Tab 2: History -->
+                <div id="student-tab-history" class="tab-pane">
+                    <div class="card">
+                        <div class="card-header-row">
+                            <h3>My Completed Assessments &amp; Graded Reports</h3>
+                            <div class="btn-group">
+                                <button type="button" id="student-review-btn" class="btn btn-primary btn-sm">🔍 View Performance Breakdown</button>
+                                <button type="button" id="student-history-refresh" class="btn btn-secondary btn-sm">🔄 Refresh</button>
+                            </div>
+                        </div>
+                        <div class="toolbar toolbar-wrap">
+                            <div class="toolbar-item">
+                                <label for="student-history-filter">Filter:</label>
+                                <select id="student-history-filter">
+                                    <option value="all">All Attempts</option>
+                                    <option value="passed">✔ Passed Attempts</option>
+                                    <option value="failed">✘ Failed Attempts</option>
+                                </select>
+                            </div>
+                            <div class="toolbar-item grow">
+                                <label for="student-history-search">Search:</label>
+                                <input id="student-history-search" type="search" placeholder="Search by exam title, date, or result ID...">
+                            </div>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="modern-table">
+                                <thead>
+                                    <tr>
+                                        <th>Result ID</th>
+                                        <th>Assessment Title</th>
+                                        <th>Score Earned</th>
+                                        <th>Max Marks</th>
+                                        <th>Percentage</th>
+                                        <th>Outcome</th>
+                                        <th>Date &amp; Time</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="student-history-tbody"></tbody>
+                            </table>
+                            <div id="student-history-empty" class="empty-state hidden">
+                                <div class="empty-icon">📋</div>
+                                <h4>No Assessment Attempts Recorded</h4>
+                                <p>Completed examinations matching your active filters will appear here.</p>
+                            </div>
+                        </div>
+                        <div class="table-footer">
+                            <span id="student-history-count">Showing 0 attempts</span>
+                            <span class="muted">💡 Tip: Double-click any attempt row to review question-by-question breakdown.</span>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </section>
+
+        <!-- Timed Exam View -->
+        <section id="view-exam" class="portal-wrapper view">
+            <header class="topbar topbar-blue exam-topbar">
+                <div id="active-exam-title" class="topbar-brand">Timed Assessment</div>
+                <div id="exam-timer-badge" class="timer-badge">⏱️ 00:00</div>
+                <button type="button" id="exam-submit-btn" class="btn btn-danger">Finish &amp; Submit Exam</button>
+            </header>
+
+            <main class="exam-layout">
+                <div class="card exam-question-card">
+                    <div class="exam-q-meta">
+                        <div>
+                            <span id="exam-q-index" class="q-index-text">Question 1 of 5</span>
+                            <span id="exam-q-subject" class="badge badge-blue">Subject</span>
+                            <span id="exam-q-marks" class="badge badge-teal">10.0 pts</span>
+                        </div>
+                        <span id="exam-autosave-badge" class="autosave-badge cleared">○ Cleared</span>
+                    </div>
+
+                    <div class="progress-wrap">
+                        <div class="progress-bar-bg">
+                            <div id="exam-progress-fill" class="progress-bar-fill" style="width: 0%;"></div>
+                        </div>
+                        <span id="exam-progress-label" class="muted small">Answered: 0 of 0 (0%)</span>
+                    </div>
+
+                    <div id="exam-q-text" class="question-prompt"></div>
+
+                    <div id="exam-options-list" class="options-stack"></div>
+
+                    <div class="exam-nav-row">
+                        <div class="btn-group">
+                            <button type="button" id="exam-prev-btn" class="btn btn-secondary">← Previous</button>
+                            <button type="button" id="exam-clear-btn" class="btn btn-secondary">Clear Answer</button>
+                            <button type="button" id="exam-flag-btn" class="btn btn-secondary">🚩 Flag for Review</button>
+                        </div>
+                        <button type="button" id="exam-next-btn" class="btn btn-primary">Next →</button>
+                    </div>
+
+                    <div class="shortcut-hint">
+                        ⚡ Keyboard Shortcuts: <strong>A–D / 1–4</strong> Select Option | <strong>← / →</strong> Navigate | <strong>F</strong> Flag for Review | <strong>C</strong> Clear
+                    </div>
+                </div>
+
+                <aside class="card exam-palette-card">
+                    <h3>Question Navigator</h3>
+                    <p id="palette-summary-text" class="muted small">0/0 Ans | 0 Flagged | 0 Left</p>
+                    <div id="palette-grid" class="palette-grid"></div>
+                    <div class="palette-jumps">
+                        <button type="button" id="jump-unanswered-btn" class="btn btn-secondary btn-sm">Next Unanswered</button>
+                        <button type="button" id="jump-flagged-btn" class="btn btn-secondary btn-sm">Next Flagged</button>
+                    </div>
+                    <div class="legend-list">
+                        <div><span class="dot dot-green"></span> Answered (✓)</div>
+                        <div><span class="dot dot-amber"></span> Flagged for Review (⚑/★)</div>
+                        <div><span class="dot dot-blue"></span> Current Question</div>
+                        <div><span class="dot dot-gray"></span> Not Answered</div>
+                    </div>
+                </aside>
+            </main>
+        </section>
+
+        <!-- Post-Exam Result View -->
+        <section id="view-result" class="portal-wrapper view">
+            <header class="topbar topbar-blue">
+                <div id="result-topbar-title" class="topbar-brand">Examination Result Scorecard</div>
+                <div class="topbar-actions">
+                    <button type="button" id="result-summary-btn" class="btn btn-light btn-sm">📄 View Scorecard Summary</button>
+                    <button type="button" id="result-return-btn" class="btn btn-light btn-sm">← Return to Dashboard</button>
+                </div>
+            </header>
+
+            <main class="container">
+                <div id="result-status-banner" class="outcome-banner passed">🏆 CONGRATULATIONS! YOU HAVE PASSED THIS EXAMINATION</div>
+                <p id="result-candidate-meta" class="meta-line"></p>
+
+                <div class="kpi-grid-4">
+                    <div class="kpi-card">
+                        <span class="kpi-label">Total Score Earned</span>
+                        <strong id="kpi-score" class="kpi-value text-blue">0 / 0 pts</strong>
+                        <span class="kpi-sub">Accumulated marks</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Scored Percentage</span>
+                        <strong id="kpi-percentage" class="kpi-value text-teal">0.0%</strong>
+                        <span class="kpi-sub">Overall result</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Accuracy Breakdown</span>
+                        <strong id="kpi-accuracy" class="kpi-value text-green">0 Correct | 0 Incorrect</strong>
+                        <span class="kpi-sub">Correct vs Incorrect</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Final Assessment Status</span>
+                        <strong id="kpi-outcome" class="kpi-value">PASSED</strong>
+                        <span class="kpi-sub">Evaluation outcome</span>
+                    </div>
+                </div>
+
+                <div class="card threshold-card">
+                    <span class="small muted">Passing Threshold Gauge:</span>
+                    <div class="progress-bar-bg grow">
+                        <div id="result-threshold-fill" class="progress-bar-fill" style="width: 0%;"></div>
+                    </div>
+                    <span id="result-threshold-label" class="small bold">0%</span>
+                </div>
+
+                <div class="card">
+                    <div class="card-header-row">
+                        <div>
+                            <h3>Question-by-Question Performance Review</h3>
+                            <p class="small muted">Filter outcomes, inspect conceptual rationale, and double-click any row to inspect.</p>
+                        </div>
+                        <span id="result-security-badge" class="badge badge-green">🔓 Answer Keys: Released</span>
+                    </div>
+                    <div class="toolbar toolbar-wrap">
+                        <div class="toolbar-item">
+                            <label for="result-filter-select">Filter:</label>
+                            <select id="result-filter-select">
+                                <option value="all">All Questions</option>
+                                <option value="correct">✔ Correct Only</option>
+                                <option value="incorrect">✘ Incorrect Only</option>
+                                <option value="skipped">○ Skipped Only</option>
+                            </select>
+                        </div>
+                        <div class="toolbar-item grow">
+                            <label for="result-search-input">Search:</label>
+                            <input id="result-search-input" type="search" placeholder="Search question text, subject, or option...">
+                        </div>
+                        <button type="button" id="result-inspect-btn" class="btn btn-primary btn-sm" disabled>🔍 Inspect Question</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="modern-table">
+                            <thead>
+                                <tr>
+                                    <th>Q#</th>
+                                    <th>Question Statement</th>
+                                    <th>Your Answer</th>
+                                    <th>Correct Answer</th>
+                                    <th>Outcome</th>
+                                    <th>Marks</th>
+                                </tr>
+                            </thead>
+                            <tbody id="result-review-tbody"></tbody>
+                        </table>
+                        <div id="result-review-empty" class="empty-state hidden">
+                            <div class="empty-icon">🔍</div>
+                            <h4>No Questions Match Selected Filter</h4>
+                            <p>Switch the outcome filter or clear the search keyword to inspect all questions.</p>
+                        </div>
+                    </div>
+                    <div class="table-footer">
+                        <span id="result-filter-status">Showing 0 of 0 questions</span>
+                        <span class="muted">💡 Tip: Double-click any question row for full rationale.</span>
+                    </div>
+                </div>
+            </main>
+        </section>
+
+        <!-- Admin Dashboard View -->
+        <section id="view-admin" class="portal-wrapper view">
+            <header class="topbar topbar-blue">
+                <div class="topbar-brand">Qveto Admin Portal — Online Examination Management</div>
+                <div class="topbar-actions">
+                    <span id="admin-topbar-name" class="user-chip">Admin: System Administrator</span>
+                    <button type="button" id="admin-profile-btn" class="btn btn-light btn-sm">👤 My Profile</button>
+                    <button type="button" id="admin-logout-btn" class="btn btn-light btn-sm">Sign Out</button>
+                </div>
+            </header>
+
+            <main class="container">
+                <div class="kpi-grid-3">
+                    <div class="kpi-card">
+                        <span class="kpi-label">Configured Exams</span>
+                        <strong id="admin-kpi-exams" class="kpi-value text-blue">0</strong>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Question Bank Items</span>
+                        <strong id="admin-kpi-questions" class="kpi-value text-teal">0</strong>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">System Pass Rate</span>
+                        <strong id="admin-kpi-passrate" class="kpi-value text-green">0%</strong>
+                    </div>
+                </div>
+
+                <div class="tabs-bar">
+                    <button type="button" class="tab-btn active" data-admin-tab="exams">Examination Papers</button>
+                    <button type="button" class="tab-btn" data-admin-tab="questions">Question Bank</button>
+                    <button type="button" class="tab-btn" data-admin-tab="results">Candidate Results &amp; Reports</button>
+                </div>
+
+                <!-- Admin Tab 1: Exams -->
+                <div id="admin-tab-exams" class="tab-pane active">
+                    <div class="card">
+                        <div class="card-header-row">
+                            <h3>Manage Published &amp; Draft Examination Papers</h3>
+                            <div class="btn-group">
+                                <button type="button" id="admin-create-exam-btn" class="btn btn-primary btn-sm">+ Create New Exam</button>
+                                <button type="button" id="admin-toggle-exam-btn" class="btn btn-secondary btn-sm">Toggle Status</button>
+                                <button type="button" id="admin-refresh-exams-btn" class="btn btn-secondary btn-sm">🔄 Refresh</button>
+                            </div>
+                        </div>
+                        <div class="toolbar toolbar-wrap">
+                            <div class="toolbar-item grow">
+                                <label for="admin-exam-search">Search Title:</label>
+                                <input id="admin-exam-search" type="search" placeholder="Search examination title or ID...">
+                            </div>
+                            <div class="toolbar-item">
+                                <label for="admin-exam-status-filter">Status:</label>
+                                <select id="admin-exam-status-filter">
+                                    <option value="All Statuses">All Statuses</option>
+                                    <option value="Active">Active</option>
+                                    <option value="Inactive">Inactive</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="modern-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Exam Title</th>
+                                        <th>Duration (mins)</th>
+                                        <th>Questions</th>
+                                        <th>Total Marks</th>
+                                        <th>Pass %</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-exams-tbody"></tbody>
+                            </table>
+                            <div id="admin-exams-empty" class="empty-state hidden">
+                                <div class="empty-icon">📝</div>
+                                <h4>No Matching Examination Papers</h4>
+                                <p>Click '+ Create New Exam' above or clear your search filter.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Admin Tab 2: Question Bank -->
+                <div id="admin-tab-questions" class="tab-pane">
+                    <div class="card">
+                        <div class="card-header-row">
+                            <h3 class="text-teal">Central Reusable Question Bank (Cross-Exam Repository)</h3>
+                            <div class="btn-group">
+                                <button type="button" id="admin-add-question-btn" class="btn btn-teal btn-sm">+ Add Question to Bank</button>
+                                <button type="button" id="admin-refresh-questions-btn" class="btn btn-secondary btn-sm">🔄 Refresh</button>
+                            </div>
+                        </div>
+                        <div class="toolbar toolbar-wrap">
+                            <div class="toolbar-item">
+                                <label for="admin-q-subject-filter">Subject:</label>
+                                <select id="admin-q-subject-filter">
+                                    <option value="All Subjects">All Subjects</option>
+                                </select>
+                            </div>
+                            <div class="toolbar-item grow">
+                                <label for="admin-q-search">Search Question:</label>
+                                <input id="admin-q-search" type="search" placeholder="Filter questions by statement, subject, or ID...">
+                            </div>
+                            <span id="admin-q-count" class="small muted">Showing 0 questions</span>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="modern-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Subject</th>
+                                        <th>Question Text</th>
+                                        <th>Correct Option</th>
+                                        <th>Marks</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-questions-tbody"></tbody>
+                            </table>
+                            <div id="admin-questions-empty" class="empty-state hidden">
+                                <div class="empty-icon">🗂️</div>
+                                <h4>No Matching Questions Found</h4>
+                                <p>Add a new multiple-choice question or reset subject/search filters.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Admin Tab 3: Candidate Results & Analytics -->
+                <div id="admin-tab-results" class="tab-pane">
+                    <div class="card">
+                        <div class="card-header-row">
+                            <h3>Candidate Submissions &amp; Multi-Filter Score Analytics</h3>
+                            <div class="btn-group">
+                                <button type="button" id="admin-view-breakdown-btn" class="btn btn-primary btn-sm">🔍 View Breakdown</button>
+                                <button type="button" id="admin-export-csv-btn" class="btn btn-success btn-sm">📊 Export CSV Report</button>
+                                <button type="button" id="admin-refresh-results-btn" class="btn btn-secondary btn-sm">🔄 Refresh</button>
+                            </div>
+                        </div>
+
+                        <div class="kpi-grid-4 compact">
+                            <div class="kpi-mini">
+                                <span>Filtered Submissions</span>
+                                <strong id="admin-analytics-count" class="text-blue">0 Submissions</strong>
+                            </div>
+                            <div class="kpi-mini">
+                                <span>Mean Percentage</span>
+                                <strong id="admin-analytics-mean" class="text-teal">0.0%</strong>
+                            </div>
+                            <div class="kpi-mini">
+                                <span>Filtered Pass Rate</span>
+                                <strong id="admin-analytics-passrate" class="text-green">0.0%</strong>
+                            </div>
+                            <div class="kpi-mini">
+                                <span>Highest Score</span>
+                                <strong id="admin-analytics-highest" class="text-purple">0.0 / 0.0</strong>
+                            </div>
+                        </div>
+
+                        <div class="toolbar toolbar-wrap">
+                            <div class="toolbar-item">
+                                <label for="admin-res-exam-filter">Exam:</label>
+                                <select id="admin-res-exam-filter">
+                                    <option value="All Examinations">All Examinations</option>
+                                </select>
+                            </div>
+                            <div class="toolbar-item">
+                                <label for="admin-res-outcome-filter">Outcome:</label>
+                                <select id="admin-res-outcome-filter">
+                                    <option value="All Outcomes">All Outcomes</option>
+                                    <option value="Passed">✔ Passed Only</option>
+                                    <option value="Failed">✘ Failed Only</option>
+                                </select>
+                            </div>
+                            <div class="toolbar-item">
+                                <label for="admin-res-bracket-filter">Score Bracket:</label>
+                                <select id="admin-res-bracket-filter">
+                                    <option value="All Scores">All Scores</option>
+                                    <option value="Distinction">Distinction (80%+)</option>
+                                    <option value="Merit">Merit (50% - 79%)</option>
+                                    <option value="Needs Attention">Needs Attention (&lt;50%)</option>
+                                </select>
+                            </div>
+                            <div class="toolbar-item grow">
+                                <label for="admin-res-search">Search:</label>
+                                <input id="admin-res-search" type="search" placeholder="Candidate name, exam, or ID...">
+                            </div>
+                            <button type="button" id="admin-res-reset-btn" class="btn btn-secondary btn-sm">Reset Filters</button>
+                        </div>
+
+                        <div class="table-wrap">
+                            <table class="modern-table">
+                                <thead>
+                                    <tr>
+                                        <th>Result ID</th>
+                                        <th>Candidate Name</th>
+                                        <th>Examination Title</th>
+                                        <th>Score</th>
+                                        <th>Max Marks</th>
+                                        <th>Percentage</th>
+                                        <th>Outcome</th>
+                                        <th>Graded At</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-results-tbody"></tbody>
+                            </table>
+                            <div id="admin-results-empty" class="empty-state hidden">
+                                <div class="empty-icon">📊</div>
+                                <h4>No Matching Candidate Submissions</h4>
+                                <p>Try clearing active filters or wait for candidates to complete an examination.</p>
+                            </div>
+                        </div>
+                        <div class="table-footer">
+                            <span id="admin-results-count">Showing 0 of 0 candidate submissions</span>
+                            <span class="muted">💡 Tip: Double-click any row to inspect answers or export filtered analytics as CSV.</span>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </section>
+    </div>
+
+    <!-- Reusable Modal Overlay -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+        <div id="modal-dialog" class="modal-card">
+            <div class="modal-header">
+                <h3 id="modal-title">Dialog</h3>
+                <button type="button" id="modal-close-x" class="modal-x">&times;</button>
+            </div>
+            <div id="modal-body" class="modal-body"></div>
+        </div>
+    </div>
+
+    <div id="toast-container" class="toast-container"></div>
+
+    <script src="/app.js"></script>
+</body>
+</html>

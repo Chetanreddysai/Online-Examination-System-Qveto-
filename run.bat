@@ -1,9 +1,9 @@
 @echo off
-title Qveto Online Examination System
+title Qveto Online Examination System (Web Server)
 cd /d "%~dp0"
 
 echo ========================================================
-echo   Launching Qveto Online Examination System (Project 3)
+echo   Launching Qveto Online Examination Website (Project 3)
 echo ========================================================
 
 REM Ensure bin directory exists
@@ -17,6 +17,7 @@ javac -encoding UTF-8 -d bin ^
     src/main/java/com/qveto/exam/dao/*.java ^
     src/main/java/com/qveto/exam/service/*.java ^
     src/main/java/com/qveto/exam/ui/*.java ^
+    src/main/java/com/qveto/exam/web/*.java ^
     src/main/java/com/qveto/exam/Main.java
 
 if %ERRORLEVEL% NEQ 0 (
@@ -32,7 +33,7 @@ if exist "%USERPROFILE%\.m2\repository\com\mysql\mysql-connector-j\8.3.0\mysql-c
     set "CP=bin;src/main/resources;%USERPROFILE%\.m2\repository\com\mysql\mysql-connector-j\8.3.0\mysql-connector-j-8.3.0.jar"
 )
 
-REM Launch Application
+REM Launch Website Server
 java -cp "%CP%" com.qveto.exam.Main
 
 if %ERRORLEVEL% NEQ 0 (

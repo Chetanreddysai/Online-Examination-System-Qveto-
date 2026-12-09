@@ -17,12 +17,13 @@ javac -encoding UTF-8 -d bin ^
     src/main/java/com/qveto/exam/dao/*.java ^
     src/main/java/com/qveto/exam/service/*.java ^
     src/main/java/com/qveto/exam/ui/*.java ^
+    src/main/java/com/qveto/exam/web/*.java ^
     src/main/java/com/qveto/exam/Main.java ^
     src/test/java/com/qveto/exam/*.java
 
 if %ERRORLEVEL% NEQ 0 (
     echo.
-    echo [ERROR] Compilation failed.
+    echo [ERROR] Compilation failed. Please check the error messages above.
     pause
     exit /b %ERRORLEVEL%
 )
