@@ -41,8 +41,16 @@ public class AdminDashboardPanel extends JPanel {
     private JLabel completionRateLabel;
     private JTable examsTable;
     private DefaultTableModel examsTableModel;
+    private JTextField examTitleSearchField;
+    private JComboBox<String> examStatusFilterCombo;
+    private final List<Exam> allConfiguredExams = new ArrayList<>();
+
     private JTable questionsTable;
     private DefaultTableModel questionsTableModel;
+    private JComboBox<String> questionSubjectFilterCombo;
+    private JTextField questionSearchField;
+    private JLabel questionCountLabel;
+    private final List<Question> allBankQuestions = new ArrayList<>();
 
     // Results & Analytics Management (Day 22)
     private JTable resultsTable;
@@ -204,7 +212,40 @@ public class AdminDashboardPanel extends JPanel {
         examHeaderPanel.add(examTabHeader, BorderLayout.WEST);
         examHeaderPanel.add(examActions, BorderLayout.EAST);
 
-        examTab.add(examHeaderPanel, BorderLayout.NORTH);
+        // Exam Filter Bar
+        JPanel examFilterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 4));
+        examFilterBar.setBackground(new Color(248, 250, 252));
+        examFilterBar.setBorder(UIStyleHelper.createRoundedCardBorder(AppConstants.COLOR_BORDER, UIStyleHelper.DEFAULT_INPUT_RADIUS, 6, 10));
+
+        JLabel examSearchLbl = new JLabel("Search Title:");
+        examSearchLbl.setFont(AppConstants.FONT_SMALL);
+        examTitleSearchField = new JTextField(16);
+        examTitleSearchField.setFont(AppConstants.FONT_SMALL);
+        examTitleSearchField.setBorder(UIStyleHelper.createRoundedInputBorder());
+        examTitleSearchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { filterAdminExams(); }
+            @Override public void removeUpdate(DocumentEvent e) { filterAdminExams(); }
+            @Override public void changedUpdate(DocumentEvent e) { filterAdminExams(); }
+        });
+
+        JLabel examStatusLbl = new JLabel("Status:");
+        examStatusLbl.setFont(AppConstants.FONT_SMALL);
+        examStatusFilterCombo = new JComboBox<>(new String[]{"All Statuses", "Active", "Inactive"});
+        examStatusFilterCombo.setFont(AppConstants.FONT_SMALL);
+        examStatusFilterCombo.setBackground(Color.WHITE);
+        examStatusFilterCombo.addActionListener(e -> filterAdminExams());
+
+        examFilterBar.add(examSearchLbl);
+        examFilterBar.add(examTitleSearchField);
+        examFilterBar.add(examStatusLbl);
+        examFilterBar.add(examStatusFilterCombo);
+
+        JPanel examTopStack = new JPanel(new BorderLayout(0, 8));
+        examTopStack.setOpaque(false);
+        examTopStack.add(examHeaderPanel, BorderLayout.NORTH);
+        examTopStack.add(examFilterBar, BorderLayout.SOUTH);
+
+        examTab.add(examTopStack, BorderLayout.NORTH);
         examTab.add(examsTableContainer, BorderLayout.CENTER);
 
         // Tab 2: Question Bank Table
@@ -258,7 +299,45 @@ public class AdminDashboardPanel extends JPanel {
         questionHeaderPanel.add(questionTabHeader, BorderLayout.WEST);
         questionHeaderPanel.add(questionActions, BorderLayout.EAST);
 
-        questionTab.add(questionHeaderPanel, BorderLayout.NORTH);
+        // Question Bank Filter Bar
+        JPanel qFilterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 4));
+        qFilterBar.setBackground(new Color(248, 250, 252));
+        qFilterBar.setBorder(UIStyleHelper.createRoundedCardBorder(AppConstants.COLOR_BORDER, UIStyleHelper.DEFAULT_INPUT_RADIUS, 6, 10));
+
+        JLabel subjLbl = new JLabel("Subject:");
+        subjLbl.setFont(AppConstants.FONT_SMALL);
+        questionSubjectFilterCombo = new JComboBox<>(new String[]{"All Subjects"});
+        questionSubjectFilterCombo.setFont(AppConstants.FONT_SMALL);
+        questionSubjectFilterCombo.setBackground(Color.WHITE);
+        questionSubjectFilterCombo.addActionListener(e -> filterQuestionBank());
+
+        JLabel qSearchLbl = new JLabel("Search Question:");
+        qSearchLbl.setFont(AppConstants.FONT_SMALL);
+        questionSearchField = new JTextField(16);
+        questionSearchField.setFont(AppConstants.FONT_SMALL);
+        questionSearchField.setBorder(UIStyleHelper.createRoundedInputBorder());
+        questionSearchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { filterQuestionBank(); }
+            @Override public void removeUpdate(DocumentEvent e) { filterQuestionBank(); }
+            @Override public void changedUpdate(DocumentEvent e) { filterQuestionBank(); }
+        });
+
+        questionCountLabel = new JLabel("Showing 0 questions");
+        questionCountLabel.setFont(AppConstants.FONT_SMALL);
+        questionCountLabel.setForeground(AppConstants.COLOR_TEXT_MUTED);
+
+        qFilterBar.add(subjLbl);
+        qFilterBar.add(questionSubjectFilterCombo);
+        qFilterBar.add(qSearchLbl);
+        qFilterBar.add(questionSearchField);
+        qFilterBar.add(questionCountLabel);
+
+        JPanel qTopStack = new JPanel(new BorderLayout(0, 8));
+        qTopStack.setOpaque(false);
+        qTopStack.add(questionHeaderPanel, BorderLayout.NORTH);
+        qTopStack.add(qFilterBar, BorderLayout.SOUTH);
+
+        questionTab.add(qTopStack, BorderLayout.NORTH);
         questionTab.add(questionsTableContainer, BorderLayout.CENTER);
 
         tabbedPane.addTab("Examination Papers", examTab);
@@ -272,7 +351,7 @@ public class AdminDashboardPanel extends JPanel {
     private JPanel createResultsTab() {
         JPanel tab = new JPanel(new BorderLayout(0, 10));
         tab.setBackground(Color.WHITE);
-        tab.setBorder(new EmptyBorder(14, 14, 14, 14));
+        tab.setBorder(UIStyleHelper.createRoundedCardBorder(14, 14));
 
         // 1. Header & Action Buttons
         JPanel headerBar = new JPanel(new BorderLayout(10, 0));
@@ -701,38 +780,34 @@ public class AdminDashboardPanel extends JPanel {
         }
 
         // Refresh exams
-        examsTableModel.setRowCount(0);
+        allConfiguredExams.clear();
         List<Exam> exams = examService.getAvailableExams();
+        allConfiguredExams.addAll(exams);
         totalExamsLabel.setText(String.valueOf(exams.size()));
-
-        for (Exam ex : exams) {
-            examsTableModel.addRow(new Object[]{
-                    ex.getExamId(),
-                    ex.getTitle(),
-                    ex.getDurationMinutes(),
-                    ex.getTotalQuestions(),
-                    ex.getTotalMarks(),
-                    ex.getPassingPercentage() + "%",
-                    ex.isActive() ? "Active" : "Inactive"
-            });
-        }
+        filterAdminExams();
 
         // Refresh question bank
-        questionsTableModel.setRowCount(0);
+        allBankQuestions.clear();
         List<Question> bankQuestions = examService.getAllQuestionBank();
-        for (Question q : bankQuestions) {
-            questionsTableModel.addRow(new Object[]{
-                    q.getQuestionId(),
-                    q.getSubject(),
-                    q.getQuestionText(),
-                    "Option " + q.getCorrectOption(),
-                    q.getMarks()
-            });
-        }
+        allBankQuestions.addAll(bankQuestions);
         totalQuestionsLabel.setText(String.valueOf(bankQuestions.size()));
 
-        if (examsTableContainer != null) examsTableContainer.syncVisibility();
-        if (questionsTableContainer != null) questionsTableContainer.syncVisibility();
+        if (questionSubjectFilterCombo != null) {
+            String prevSubject = (String) questionSubjectFilterCombo.getSelectedItem();
+            questionSubjectFilterCombo.removeAllItems();
+            questionSubjectFilterCombo.addItem("All Subjects");
+            List<String> seenSubjects = new ArrayList<>();
+            for (Question q : bankQuestions) {
+                if (q.getSubject() != null && !q.getSubject().trim().isEmpty() && !seenSubjects.contains(q.getSubject())) {
+                    seenSubjects.add(q.getSubject());
+                    questionSubjectFilterCombo.addItem(q.getSubject());
+                }
+            }
+            if (prevSubject != null && seenSubjects.contains(prevSubject)) {
+                questionSubjectFilterCombo.setSelectedItem(prevSubject);
+            }
+        }
+        filterQuestionBank();
 
         // Refresh Results & Reports
         List<ExamResult> results = examService.getAllCandidateResults();
@@ -817,6 +892,112 @@ public class AdminDashboardPanel extends JPanel {
 
     public UIStyleHelper.TableEmptyStateContainer getExamsTableContainer() {
         return examsTableContainer;
+    }
+
+    /**
+     * Filters Examination Papers table by title keyword and Active/Inactive status.
+     */
+    public void filterAdminExams() {
+        if (examsTableModel == null) return;
+        examsTableModel.setRowCount(0);
+
+        String query = examTitleSearchField != null ? examTitleSearchField.getText().trim().toLowerCase() : "";
+        String statusFilter = examStatusFilterCombo != null && examStatusFilterCombo.getSelectedItem() != null
+                ? examStatusFilterCombo.getSelectedItem().toString() : "All Statuses";
+
+        for (Exam ex : allConfiguredExams) {
+            boolean matchesStatus = "All Statuses".equals(statusFilter)
+                    || ("Active".equals(statusFilter) && ex.isActive())
+                    || ("Inactive".equals(statusFilter) && !ex.isActive());
+            if (!matchesStatus) continue;
+
+            boolean matchesQuery = query.isEmpty()
+                    || (ex.getTitle() != null && ex.getTitle().toLowerCase().contains(query))
+                    || String.valueOf(ex.getExamId()).contains(query);
+            if (!matchesQuery) continue;
+
+            examsTableModel.addRow(new Object[]{
+                    ex.getExamId(),
+                    ex.getTitle(),
+                    ex.getDurationMinutes(),
+                    ex.getTotalQuestions(),
+                    ex.getTotalMarks(),
+                    ex.getPassingPercentage() + "%",
+                    ex.isActive() ? "Active" : "Inactive"
+            });
+        }
+
+        if (examsTableContainer != null) {
+            examsTableContainer.syncVisibility();
+        }
+    }
+
+    /**
+     * Filters the Central Reusable Question Bank by subject category and question statement keyword.
+     */
+    public void filterQuestionBank() {
+        if (questionsTableModel == null) return;
+        questionsTableModel.setRowCount(0);
+
+        String selectedSubject = questionSubjectFilterCombo != null && questionSubjectFilterCombo.getSelectedItem() != null
+                ? questionSubjectFilterCombo.getSelectedItem().toString() : "All Subjects";
+        boolean allSubjects = "All Subjects".equals(selectedSubject);
+        String query = questionSearchField != null ? questionSearchField.getText().trim().toLowerCase() : "";
+
+        for (Question q : allBankQuestions) {
+            boolean matchesSubject = allSubjects || (q.getSubject() != null && q.getSubject().equalsIgnoreCase(selectedSubject));
+            if (!matchesSubject) continue;
+
+            boolean matchesQuery = query.isEmpty()
+                    || (q.getQuestionText() != null && q.getQuestionText().toLowerCase().contains(query))
+                    || (q.getSubject() != null && q.getSubject().toLowerCase().contains(query))
+                    || String.valueOf(q.getQuestionId()).contains(query);
+            if (!matchesQuery) continue;
+
+            questionsTableModel.addRow(new Object[]{
+                    q.getQuestionId(),
+                    q.getSubject(),
+                    q.getQuestionText(),
+                    "Option " + q.getCorrectOption(),
+                    q.getMarks()
+            });
+        }
+
+        if (questionCountLabel != null) {
+            questionCountLabel.setText(String.format("Showing %d of %d questions",
+                    questionsTableModel.getRowCount(), allBankQuestions.size()));
+        }
+        if (questionsTableContainer != null) {
+            questionsTableContainer.syncVisibility();
+        }
+    }
+
+    public DefaultTableModel getExamsTableModel() {
+        return examsTableModel;
+    }
+
+    public DefaultTableModel getQuestionsTableModel() {
+        return questionsTableModel;
+    }
+
+    public JTextField getExamTitleSearchField() {
+        return examTitleSearchField;
+    }
+
+    public JComboBox<String> getExamStatusFilterCombo() {
+        return examStatusFilterCombo;
+    }
+
+    public JComboBox<String> getQuestionSubjectFilterCombo() {
+        return questionSubjectFilterCombo;
+    }
+
+    public JTextField getQuestionSearchField() {
+        return questionSearchField;
+    }
+
+    public JLabel getQuestionCountLabel() {
+        return questionCountLabel;
     }
 
     public UIStyleHelper.TableEmptyStateContainer getQuestionsTableContainer() {

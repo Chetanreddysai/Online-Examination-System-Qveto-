@@ -31,6 +31,9 @@ public class UserProfileDialog extends JDialog {
     private JPasswordField oldPassField;
     private JPasswordField newPassField;
     private JPasswordField confirmPassField;
+    private UIStyleHelper.PasswordToggleField oldPassToggle;
+    private UIStyleHelper.PasswordToggleField newPassToggle;
+    private UIStyleHelper.PasswordToggleField confirmPassToggle;
     private JLabel passErrorLabel;
 
     public UserProfileDialog(Frame owner, AuthService authService, Runnable onProfileUpdated) {
@@ -138,9 +141,21 @@ public class UserProfileDialog extends JDialog {
         passErrorLabel.setForeground(AppConstants.COLOR_DANGER);
         passErrorLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        oldPassField = createPasswordField();
-        newPassField = createPasswordField();
-        confirmPassField = createPasswordField();
+        oldPassField = new JPasswordField();
+        newPassField = new JPasswordField();
+        confirmPassField = new JPasswordField();
+
+        oldPassToggle = new UIStyleHelper.PasswordToggleField(oldPassField, 420, 34);
+        oldPassToggle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        oldPassToggle.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+
+        newPassToggle = new UIStyleHelper.PasswordToggleField(newPassField, 420, 34);
+        newPassToggle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        newPassToggle.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+
+        confirmPassToggle = new UIStyleHelper.PasswordToggleField(confirmPassField, 420, 34);
+        confirmPassToggle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        confirmPassToggle.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
 
         JButton changePassBtn = new JButton("Update Password");
         UIStyleHelper.stylePrimaryButton(changePassBtn, AppConstants.COLOR_SECONDARY);
@@ -154,17 +169,17 @@ public class UserProfileDialog extends JDialog {
 
         panel.add(createFieldLabel("Current Password:"));
         panel.add(Box.createRigidArea(new Dimension(0, 4)));
-        panel.add(oldPassField);
+        panel.add(oldPassToggle);
         panel.add(Box.createRigidArea(new Dimension(0, 10)));
 
         panel.add(createFieldLabel("New Password (Min. 6 characters):"));
         panel.add(Box.createRigidArea(new Dimension(0, 4)));
-        panel.add(newPassField);
+        panel.add(newPassToggle);
         panel.add(Box.createRigidArea(new Dimension(0, 10)));
 
         panel.add(createFieldLabel("Confirm New Password:"));
         panel.add(Box.createRigidArea(new Dimension(0, 4)));
-        panel.add(confirmPassField);
+        panel.add(confirmPassToggle);
         panel.add(Box.createRigidArea(new Dimension(0, 20)));
 
         panel.add(changePassBtn);
@@ -184,24 +199,9 @@ public class UserProfileDialog extends JDialog {
         JTextField tf = new JTextField();
         tf.setFont(AppConstants.FONT_BODY);
         tf.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
-        tf.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1),
-                new EmptyBorder(4, 8, 4, 8)
-        ));
+        tf.setBorder(UIStyleHelper.createRoundedInputBorder());
         tf.setAlignmentX(Component.LEFT_ALIGNMENT);
         return tf;
-    }
-
-    private JPasswordField createPasswordField() {
-        JPasswordField pf = new JPasswordField();
-        pf.setFont(AppConstants.FONT_BODY);
-        pf.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
-        pf.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(AppConstants.COLOR_BORDER, 1),
-                new EmptyBorder(4, 8, 4, 8)
-        ));
-        pf.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return pf;
     }
 
     private void updateProfile() {
@@ -253,5 +253,9 @@ public class UserProfileDialog extends JDialog {
                 "Password Changed",
                 JOptionPane.INFORMATION_MESSAGE);
         dispose();
+    }
+
+    public UIStyleHelper.PasswordToggleField getNewPassToggle() {
+        return newPassToggle;
     }
 }
