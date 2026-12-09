@@ -12,6 +12,7 @@ import com.qveto.exam.ui.RegisterPanel;
 import com.qveto.exam.ui.StudentDashboardPanel;
 import com.qveto.exam.ui.TimedExamPanel;
 import com.qveto.exam.ui.UIStyleHelper;
+import com.qveto.exam.ui.UserProfileDialog;
 import com.qveto.exam.util.AppConstants;
 import com.qveto.exam.util.DBConnection;
 import com.qveto.exam.util.SessionManager;
@@ -1194,5 +1195,79 @@ public class FrontendUITest {
         Assert.assertFalse(regToggle.isPasswordVisible(), "RegisterPanel resetFields() must re-mask password");
 
         frame.dispose();
+    }
+
+    public void testAdminDashboardExamAndQuestionBankFilters() {
+        AuthService authService = new AuthService();
+        ExamService examService = new ExamService();
+        MainFrame frame = new MainFrame();
+        AdminDashboardPanel adminPanel = new AdminDashboardPanel(frame, authService, examService);
+        adminPanel.refreshData();
+
+        // 1. Examination Papers search & status filters
+        int initialExams = adminPanel.getExamsTableModel().getRowCount();
+        Assert.assertTrue(initialExams >= 2, "Seeded exams must appear in Admin Examination Papers table");
+
+        adminPanel.getExamTitleSearchField().setText("Java");
+        Assert.assertTrue(adminPanel.getExamsTableModel().getRowCount() >= 1, "Search 'Java' must match Java exam");
+        Assert.assertTrue(adminPanel.getExamsTableModel().getRowCount() <= initialExams, "Filtered exam count must be <= total");
+
+        adminPanel.getExamTitleSearchField().setText("NonExistentExamXYZ99");
+        Assert.assertEquals(0, adminPanel.getExamsTableModel().getRowCount(), "Non-matching exam search should clear rows");
+        Assert.assertTrue(adminPanel.getExamsTableContainer().isShowingEmptyState(), "Zero matching exams should display empty placeholder");
+
+        adminPanel.getExamTitleSearchField().setText("");
+        adminPanel.getExamStatusFilterCombo().setSelectedItem("Inactive");
+        Assert.assertEquals(0, adminPanel.getExamsTableModel().getRowCount(), "Filtering Inactive when all exams are active yields 0 rows");
+
+        adminPanel.getExamStatusFilterCombo().setSelectedItem("All Statuses");
+        Assert.assertEquals(initialExams, adminPanel.getExamsTableModel().getRowCount(), "Resetting status filter restores all exams");
+        Assert.assertFalse(adminPanel.getExamsTableContainer().isShowingEmptyState(), "Restored exams table hides empty placeholder");
+
+        // 2. Question Bank subject & keyword filters
+        int initialQuestions = adminPanel.getQuestionsTableModel().getRowCount();
+        Assert.assertTrue(initialQuestions >= 10, "Seeded question bank should contain >= 10 questions");
+
+        adminPanel.getQuestionSubjectFilterCombo().setSelectedItem("DBMS");
+        int dbmsCount = adminPanel.getQuestionsTableModel().getRowCount();
+        Assert.assertTrue(dbmsCount > 0 && dbmsCount < initialQuestions, "DBMS subject filter should isolate DBMS questions");
+        for (int r = 0; r < dbmsCount; r++) {
+            Assert.assertEquals("DBMS", adminPanel.getQuestionsTableModel().getValueAt(r, 1), "Filtered question row must belong to DBMS");
+        }
+
+        adminPanel.getQuestionSearchField().setText("ACID");
+        Assert.assertEquals(1, adminPanel.getQuestionsTableModel().getRowCount(), "Combined DBMS + 'ACID' search should match 1 question");
+
+        adminPanel.getQuestionSearchField().setText("NonExistentQuestionXYZ");
+        Assert.assertEquals(0, adminPanel.getQuestionsTableModel().getRowCount(), "Non-existent keyword clears question table");
+        Assert.assertTrue(adminPanel.getQuestionsTableContainer().isShowingEmptyState(), "Zero matching questions shows empty placeholder");
+
+        adminPanel.getQuestionSubjectFilterCombo().setSelectedItem("All Subjects");
+        adminPanel.getQuestionSearchField().setText("");
+        Assert.assertEquals(initialQuestions, adminPanel.getQuestionsTableModel().getRowCount(), "Clearing filters restores all question bank entries");
+        Assert.assertFalse(adminPanel.getQuestionsTableContainer().isShowingEmptyState(), "Restored question bank hides empty placeholder");
+
+        frame.dispose();
+    }
+
+    public void testUserProfileDialogPasswordToggle() {
+        AuthService authService = new AuthService();
+        UserProfileDialog dialog = new UserProfileDialog(null, authService, null);
+
+        UIStyleHelper.PasswordToggleField newPassToggle = dialog.getNewPassToggle();
+        Assert.assertNotNull(newPassToggle, "UserProfileDialog must provide PasswordToggleField");
+        Assert.assertFalse(newPassToggle.isPasswordVisible(), "Password field must start masked");
+        Assert.assertTrue(newPassToggle.getToggleButton().getUI() instanceof UIStyleHelper.ModernButtonUI,
+                "Password toggle button must use ModernButtonUI");
+
+        newPassToggle.getToggleButton().doClick();
+        Assert.assertTrue(newPassToggle.isPasswordVisible(), "Clicking toggle button must reveal password");
+        Assert.assertEquals("Hide", newPassToggle.getToggleButton().getText(), "Toggle button must show 'Hide'");
+
+        newPassToggle.getToggleButton().doClick();
+        Assert.assertFalse(newPassToggle.isPasswordVisible(), "Second click must mask password again");
+        Assert.assertEquals("Show", newPassToggle.getToggleButton().getText(), "Toggle button must show 'Show'");
+
+        dialog.dispose();
     }
 }
