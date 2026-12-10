@@ -137,5 +137,18 @@ public class ExamServiceTest {
 
         ValidationResult duplicate = examService.linkExistingQuestionToExam(exam.getExamId(), standalone.getQuestionId());
         assertFalse(duplicate.isValid(), "Duplicate linking of same question should be rejected");
+
+        ValidationResult unlinked = examService.unlinkQuestionFromExam(exam.getExamId(), standalone.getQuestionId());
+        assertTrue(unlinked.isValid(), "Unlinking existing question should succeed");
+        assertEquals(0, examService.getQuestionsForExam(exam.getExamId()).size(), "Exam should have 0 mapped questions after unlink");
+
+        boolean stillInBank = false;
+        for (Question q : examService.getAllQuestionBank()) {
+            if (q.getQuestionId() == standalone.getQuestionId()) {
+                stillInBank = true;
+                break;
+            }
+        }
+        assertTrue(stillInBank, "Unlinked question must remain preserved in reusable Question Bank");
     }
 }

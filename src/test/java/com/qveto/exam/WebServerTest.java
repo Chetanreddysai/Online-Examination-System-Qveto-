@@ -234,6 +234,26 @@ public class WebServerTest {
             Assert.assertEquals(200, getMappedRes.statusCode(), "GET /api/exams/{id}/questions should succeed for Admin");
             List<Object> mappedList = (List<Object>) JsonUtil.parseObject(getMappedRes.body()).get("questions");
             Assert.assertEquals(1, mappedList.size(), "Mapped question list must contain linked question");
+
+            // Student role guard on DELETE unlink endpoint
+            HttpResponse<String> studentDelete = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/exams/" + examId + "/questions/" + qId))
+                            .header("X-Session-Token", studentToken)
+                            .DELETE().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(403, studentDelete.statusCode(), "Student must receive 403 on DELETE /api/exams/{id}/questions/{qid}");
+
+            // Admin unlinks question from exam
+            HttpResponse<String> unlinkRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/exams/" + examId + "/questions/" + qId))
+                            .header("X-Session-Token", adminToken)
+                            .DELETE().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(200, unlinkRes.statusCode(), "Admin DELETE unlink should return 200 OK");
+            Assert.assertEquals(0, JsonUtil.asInt(JsonUtil.parseObject(unlinkRes.body()), "linkedQuestionCount", -1),
+                    "Linked count must reset to 0 after unlink");
         } finally {
             server.stop();
         }
