@@ -871,6 +871,32 @@ textarea:focus {
     padding: 18px 20px;
 }
 
+.modal-section {
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+    margin-top: 14px;
+}
+
+.modal-section h4 {
+    font-size: 14px;
+    color: var(--primary);
+    margin-bottom: 8px;
+}
+
+.check-inline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.check-inline input[type="checkbox"] {
+    width: auto;
+    accent-color: var(--primary);
+}
+
 .inspect-opt {
     padding: 10px 14px;
     border-radius: var(--radius-input);

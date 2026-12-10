@@ -192,6 +192,56 @@ public class ExamService {
     }
 
     /**
+     * Links an existing question from the reusable Question Bank to a specific exam.
+     */
+    public ValidationResult linkExistingQuestionToExam(int examId, int questionId) {
+        if (examId <= 0 || questionId <= 0) {
+            return ValidationResult.failure("Valid examination and question IDs are required.");
+        }
+
+        Exam targetExam = null;
+        for (Exam ex : getAvailableExams()) {
+            if (ex.getExamId() == examId) {
+                targetExam = ex;
+                break;
+            }
+        }
+        if (targetExam == null) {
+            return ValidationResult.failure("Target examination not found.");
+        }
+
+        Question targetQuestion = null;
+        for (Question q : getAllQuestionBank()) {
+            if (q.getQuestionId() == questionId) {
+                targetQuestion = q;
+                break;
+            }
+        }
+        if (targetQuestion == null) {
+            return ValidationResult.failure("Question not found in central question bank.");
+        }
+
+        for (Question existing : getQuestionsForExam(examId)) {
+            if (existing.getQuestionId() == questionId) {
+                return ValidationResult.failure("This question is already linked to the selected examination.");
+            }
+        }
+
+        if (DBConnection.isDatabaseConnected()) {
+            int order = questionDAO.getQuestionsForExam(examId).size() + 1;
+            boolean linked = questionDAO.linkQuestionToExam(examId, questionId, order);
+            if (!linked) {
+                return ValidationResult.failure("Database error while linking question to examination.");
+            }
+            return ValidationResult.success();
+        }
+
+        store().examQuestions().computeIfAbsent(examId, k -> new CopyOnWriteArrayList<>()).add(targetQuestion);
+        store().save();
+        return ValidationResult.success();
+    }
+
+    /**
      * Initializes a new student exam attempt session.
      */
     public ExamAttempt startAttempt(int userId, int examId) {

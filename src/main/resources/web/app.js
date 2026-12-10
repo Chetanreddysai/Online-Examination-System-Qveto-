@@ -404,11 +404,13 @@
         filtered.forEach((ex) => {
             const tr = document.createElement('tr');
             if (ex.examId === state.selectedExamId) tr.classList.add('selected');
+            const displayQCount = (ex.linkedQuestionCount !== undefined && ex.linkedQuestionCount > 0)
+                ? ex.linkedQuestionCount : ex.totalQuestions;
             tr.innerHTML = `
                 <td>${ex.examId}</td>
                 <td><strong>${escapeHtml(ex.title)}</strong></td>
                 <td>${ex.durationMinutes} mins</td>
-                <td>${ex.totalQuestions} MCQs</td>
+                <td>${displayQCount} MCQs</td>
                 <td>${ex.totalMarks} pts</td>
             `;
             tr.addEventListener('click', () => {
@@ -1090,11 +1092,16 @@
         filtered.forEach((ex) => {
             const tr = document.createElement('tr');
             if (ex.examId === state.selectedAdminExamId) tr.classList.add('selected');
+            const linkedCount = Number(ex.linkedQuestionCount ?? 0);
+            const qBadgeClass = linkedCount === 0 ? 'badge-amber' : 'badge-teal';
+            const qLabel = linkedCount === 0
+                ? `0 / ${ex.totalQuestions} · Needs Questions`
+                : `${linkedCount} / ${ex.totalQuestions}`;
             tr.innerHTML = `
                 <td>${ex.examId}</td>
                 <td><strong>${escapeHtml(ex.title)}</strong></td>
                 <td>${ex.durationMinutes}</td>
-                <td>${ex.totalQuestions}</td>
+                <td><span class="badge ${qBadgeClass}">${qLabel}</span></td>
                 <td>${ex.totalMarks}</td>
                 <td>${ex.passingPercentage}%</td>
                 <td><span class="badge ${ex.active ? 'badge-green' : 'badge-red'}">${ex.active ? 'Active' : 'Inactive'}</span></td>
@@ -1103,6 +1110,10 @@
                 state.selectedAdminExamId = ex.examId;
                 renderAdminExams();
             });
+            tr.addEventListener('dblclick', () => {
+                state.selectedAdminExamId = ex.examId;
+                openExamQuestionsModal(ex.examId);
+            });
             tbody.appendChild(tr);
         });
     }
@@ -1110,6 +1121,134 @@
     $('admin-exam-search').addEventListener('input', renderAdminExams);
     $('admin-exam-status-filter').addEventListener('change', renderAdminExams);
     $('admin-refresh-exams-btn').addEventListener('click', loadAdminDashboard);
+
+    $('admin-manage-exam-q-btn').addEventListener('click', () => {
+        if (!state.selectedAdminExamId) return showToast('Select an exam row first.', 'error');
+        openExamQuestionsModal(state.selectedAdminExamId);
+    });
+
+    async function openExamQuestionsModal(examId) {
+        try {
+            const data = await api(`/api/exams/${examId}/questions`);
+            const exam = data.exam;
+            const linked = data.questions || [];
+            const linkedIds = new Set(linked.map((q) => q.questionId));
+            const availableBank = state.adminQuestions.filter((q) => !linkedIds.has(q.questionId));
+
+            const linkedRows = linked.map((q, idx) => `
+                <tr>
+                    <td>${idx + 1}</td>
+                    <td><span class="badge badge-blue">${escapeHtml(q.subject)}</span></td>
+                    <td>${escapeHtml(q.questionText)}</td>
+                    <td>Option ${escapeHtml(q.correctOption)}</td>
+                    <td>${q.marks}</td>
+                </tr>
+            `).join('');
+
+            const bankOptions = availableBank.length
+                ? availableBank.map((q) => `<option value="${q.questionId}">[#${q.questionId} · ${escapeHtml(q.subject)}] ${escapeHtml(q.questionText.slice(0, 70))}</option>`).join('')
+                : '<option value="">-- All bank questions are already linked --</option>';
+
+            openModal(`Questions for: ${exam.title}`, `
+                <div class="outcome-banner ${linked.length ? 'passed' : 'failed'}" style="margin-bottom:12px;">
+                    ${linked.length
+                        ? `✔ ${linked.length} question(s) linked to this exam (Target: ${exam.totalQuestions})`
+                        : '⚠ No questions linked yet — add or link questions below so students can start this exam.'}
+                </div>
+
+                <div class="table-wrap" style="max-height:200px;overflow-y:auto;">
+                    <table class="modern-table">
+                        <thead><tr><th>#</th><th>Subject</th><th>Question</th><th>Key</th><th>Pts</th></tr></thead>
+                        <tbody>${linkedRows || '<tr><td colspan="5" style="text-align:center;" class="muted">No questions linked to this examination yet.</td></tr>'}</tbody>
+                    </table>
+                </div>
+
+                <div class="modal-section">
+                    <h4>Link Existing Question from Bank</h4>
+                    <div id="qm-link-err" class="alert hidden"></div>
+                    <div class="toolbar">
+                        <select id="qm-bank-select" class="grow">${bankOptions}</select>
+                        <button type="button" id="qm-link-btn" class="btn btn-primary btn-sm" ${availableBank.length ? '' : 'disabled'}>+ Link Selected</button>
+                    </div>
+                </div>
+
+                <div class="modal-section">
+                    <h4>Or Author &amp; Add a New Question Directly</h4>
+                    <div id="qm-add-err" class="alert hidden"></div>
+                    <form id="qm-add-form" class="form-stack">
+                        <div class="demo-actions">
+                            <div class="field-group"><label>Subject Category</label><input id="qm-subj" type="text" value="Java" required></div>
+                            <div class="field-group"><label>Marks</label><input id="qm-marks" type="number" value="10" step="0.5" min="1"></div>
+                        </div>
+                        <div class="field-group"><label>Question Statement</label><textarea id="qm-text" rows="2" required></textarea></div>
+                        <div class="demo-actions">
+                            <div class="field-group"><label>Option A</label><input id="qm-a" type="text" required></div>
+                            <div class="field-group"><label>Option B</label><input id="qm-b" type="text" required></div>
+                        </div>
+                        <div class="demo-actions">
+                            <div class="field-group"><label>Option C</label><input id="qm-c" type="text" required></div>
+                            <div class="field-group"><label>Option D</label><input id="qm-d" type="text" required></div>
+                        </div>
+                        <div class="demo-actions" style="align-items:end;">
+                            <div class="field-group">
+                                <label>Correct Option</label>
+                                <select id="qm-key"><option>A</option><option>B</option><option>C</option><option>D</option></select>
+                            </div>
+                            <button type="submit" class="btn btn-teal">Add Question to Exam</button>
+                        </div>
+                    </form>
+                </div>
+            `);
+
+            const linkBtn = $('qm-link-btn');
+            if (linkBtn) {
+                linkBtn.addEventListener('click', async () => {
+                    const qId = Number($('qm-bank-select').value);
+                    if (!qId) return;
+                    try {
+                        await api(`/api/exams/${examId}/questions`, {
+                            method: 'POST',
+                            body: { questionId: qId }
+                        });
+                        showToast('Question linked to exam!', 'success');
+                        await loadAdminDashboard();
+                        openExamQuestionsModal(examId);
+                    } catch (err) {
+                        $('qm-link-err').textContent = err.message;
+                        $('qm-link-err').className = 'alert';
+                    }
+                });
+            }
+
+            $('qm-add-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                try {
+                    await api('/api/questions', {
+                        method: 'POST',
+                        body: {
+                            subject: $('qm-subj').value,
+                            questionText: $('qm-text').value,
+                            optionA: $('qm-a').value,
+                            optionB: $('qm-b').value,
+                            optionC: $('qm-c').value,
+                            optionD: $('qm-d').value,
+                            correctOption: $('qm-key').value,
+                            marks: Number($('qm-marks').value),
+                            examId
+                        }
+                    });
+                    showToast('New question created and added to exam!', 'success');
+                    await loadAdminDashboard();
+                    openExamQuestionsModal(examId);
+                } catch (err) {
+                    $('qm-add-err').textContent = err.message;
+                    $('qm-add-err').className = 'alert';
+                }
+            });
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    }
 
     $('admin-toggle-exam-btn').addEventListener('click', async () => {
         if (!state.selectedAdminExamId) return showToast('Select an exam row first.', 'error');
@@ -1138,13 +1277,18 @@
                     <div class="field-group"><label>Total Marks</label><input id="ce-marks" type="number" value="100" step="0.5"></div>
                     <div class="field-group"><label>Passing %</label><input id="ce-pass" type="number" value="50" step="0.5"></div>
                 </div>
+                <label class="check-inline">
+                    <input id="ce-open-qm" type="checkbox" checked>
+                    <span>Open Question Manager right after saving to add/link questions</span>
+                </label>
                 <button type="submit" class="btn btn-primary">Save &amp; Publish Exam</button>
             </form>
         `);
         $('ce-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             try {
-                await api('/api/exams', {
+                const openQm = $('ce-open-qm').checked;
+                const created = await api('/api/exams', {
                     method: 'POST',
                     body: {
                         title: $('ce-title').value,
@@ -1158,7 +1302,14 @@
                 });
                 closeModal();
                 showToast('Examination published successfully!', 'success');
-                loadAdminDashboard();
+                await loadAdminDashboard();
+                if (created.exam && created.exam.examId) {
+                    state.selectedAdminExamId = created.exam.examId;
+                    renderAdminExams();
+                    if (openQm) {
+                        openExamQuestionsModal(created.exam.examId);
+                    }
+                }
             } catch (err) {
                 $('ce-err').textContent = err.message;
                 $('ce-err').className = 'alert';

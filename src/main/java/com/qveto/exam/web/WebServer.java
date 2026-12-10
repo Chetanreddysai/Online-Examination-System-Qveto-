@@ -203,6 +203,24 @@ public class WebServer {
                 sendJson(exchange, toggled ? 200 : 404, Map.of("ok", toggled));
                 return;
             }
+            if ("GET".equals(method) && path.matches("^/api/exams/\\d+/questions$")) {
+                if (currentUser.getRole() != Role.ADMIN) {
+                    sendJson(exchange, 403, Map.of("error", "Administrator privileges required."));
+                    return;
+                }
+                int examId = extractId(path, 3);
+                handleGetExamQuestions(exchange, examId);
+                return;
+            }
+            if ("POST".equals(method) && path.matches("^/api/exams/\\d+/questions$")) {
+                if (currentUser.getRole() != Role.ADMIN) {
+                    sendJson(exchange, 403, Map.of("error", "Administrator privileges required."));
+                    return;
+                }
+                int examId = extractId(path, 3);
+                handleLinkQuestionToExam(exchange, examId);
+                return;
+            }
 
             // Question Bank routes (Admin)
             if ("GET".equals(method) && "/api/questions".equals(path)) {
@@ -430,6 +448,45 @@ public class WebServer {
             return;
         }
         sendJson(exchange, 201, Map.of("ok", true, "question", questionToMap(q, true)));
+    }
+
+    private void handleGetExamQuestions(HttpExchange exchange, int examId) throws IOException {
+        Exam exam = findExamById(examId);
+        if (exam == null) {
+            sendJson(exchange, 404, Map.of("error", "Examination not found."));
+            return;
+        }
+        List<Question> questions = examService.getQuestionsForExam(examId);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Question q : questions) {
+            out.add(questionToMap(q, true));
+        }
+        sendJson(exchange, 200, Map.of("exam", examToMap(exam), "questions", out));
+    }
+
+    private void handleLinkQuestionToExam(HttpExchange exchange, int examId) throws IOException {
+        Exam exam = findExamById(examId);
+        if (exam == null) {
+            sendJson(exchange, 404, Map.of("error", "Examination not found."));
+            return;
+        }
+        Map<String, Object> body = readJsonBody(exchange);
+        int questionId = JsonUtil.asInt(body, "questionId", 0);
+        ValidationResult res = examService.linkExistingQuestionToExam(examId, questionId);
+        if (!res.isValid()) {
+            sendJson(exchange, 400, Map.of("error", res.getFirstError()));
+            return;
+        }
+        List<Question> updated = examService.getQuestionsForExam(examId);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Question q : updated) {
+            out.add(questionToMap(q, true));
+        }
+        sendJson(exchange, 200, Map.of(
+                "ok", true,
+                "linkedQuestionCount", out.size(),
+                "questions", out
+        ));
     }
 
     private void handleStartAttempt(HttpExchange exchange, User currentUser) throws IOException {
@@ -734,13 +791,14 @@ public class WebServer {
         return map;
     }
 
-    private static Map<String, Object> examToMap(Exam e) {
+    private Map<String, Object> examToMap(Exam e) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("examId", e.getExamId());
         map.put("title", e.getTitle());
         map.put("description", e.getDescription() != null ? e.getDescription() : "");
         map.put("durationMinutes", e.getDurationMinutes());
         map.put("totalQuestions", e.getTotalQuestions());
+        map.put("linkedQuestionCount", examService.getQuestionsForExam(e.getExamId()).size());
         map.put("totalMarks", e.getTotalMarks());
         map.put("passingPercentage", e.getPassingPercentage());
         map.put("active", e.isActive());
