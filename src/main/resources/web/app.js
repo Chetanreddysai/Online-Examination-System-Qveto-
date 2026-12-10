@@ -384,8 +384,24 @@
         state.selectedExamId = state.studentExams.length ? state.studentExams[0].examId : null;
         state.studentHistory = histData.history || [];
         state.selectedHistoryIndex = state.studentHistory.length ? 0 : -1;
+        renderStudentKpis();
         renderStudentExams();
         renderStudentHistory();
+    }
+
+    function renderStudentKpis() {
+        $('student-kpi-exams').textContent = state.studentExams.length;
+        const count = state.studentHistory.length;
+        $('student-kpi-attempts').textContent = count;
+        if (count > 0) {
+            const avg = state.studentHistory.reduce((acc, r) => acc + Number(r.percentage || 0), 0) / count;
+            const passed = state.studentHistory.filter((r) => r.passed).length;
+            $('student-kpi-avg').textContent = avg.toFixed(1) + '%';
+            $('student-kpi-passrate').textContent = Math.round((passed / count) * 100) + '%';
+        } else {
+            $('student-kpi-avg').textContent = '0.0%';
+            $('student-kpi-passrate').textContent = 'N/A';
+        }
     }
 
     function renderStudentExams() {
@@ -1015,6 +1031,10 @@
         `);
     });
 
+    $('result-print-btn').addEventListener('click', () => {
+        window.print();
+    });
+
     $('result-return-btn').addEventListener('click', () => {
         showView('view-student');
         loadStudentDashboard();
@@ -1142,6 +1162,7 @@
                     <td>${escapeHtml(q.questionText)}</td>
                     <td>Option ${escapeHtml(q.correctOption)}</td>
                     <td>${q.marks}</td>
+                    <td><button type="button" class="btn btn-danger btn-sm qm-unlink-btn" data-qid="${q.questionId}">Unlink</button></td>
                 </tr>
             `).join('');
 
@@ -1158,8 +1179,8 @@
 
                 <div class="table-wrap" style="max-height:200px;overflow-y:auto;">
                     <table class="modern-table">
-                        <thead><tr><th>#</th><th>Subject</th><th>Question</th><th>Key</th><th>Pts</th></tr></thead>
-                        <tbody>${linkedRows || '<tr><td colspan="5" style="text-align:center;" class="muted">No questions linked to this examination yet.</td></tr>'}</tbody>
+                        <thead><tr><th>#</th><th>Subject</th><th>Question</th><th>Key</th><th>Pts</th><th>Action</th></tr></thead>
+                        <tbody>${linkedRows || '<tr><td colspan="6" style="text-align:center;" class="muted">No questions linked to this examination yet.</td></tr>'}</tbody>
                     </table>
                 </div>
 
@@ -1199,6 +1220,20 @@
                     </form>
                 </div>
             `);
+
+            document.querySelectorAll('.qm-unlink-btn').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    const qId = Number(btn.dataset.qid);
+                    try {
+                        await api(`/api/exams/${examId}/questions/${qId}`, { method: 'DELETE' });
+                        showToast('Question unlinked from exam (kept in bank).', 'success');
+                        await loadAdminDashboard();
+                        openExamQuestionsModal(examId);
+                    } catch (err) {
+                        showToast(err.message, 'error');
+                    }
+                });
+            });
 
             const linkBtn = $('qm-link-btn');
             if (linkBtn) {

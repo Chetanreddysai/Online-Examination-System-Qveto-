@@ -105,6 +105,25 @@
                     <div id="student-db-pill" class="pill pill-amber">Standalone Demo</div>
                 </div>
 
+                <div class="kpi-grid-4">
+                    <div class="kpi-card">
+                        <span class="kpi-label">Available Assessments</span>
+                        <strong id="student-kpi-exams" class="kpi-value text-blue">0</strong>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Completed Attempts</span>
+                        <strong id="student-kpi-attempts" class="kpi-value text-teal">0</strong>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Average Score</span>
+                        <strong id="student-kpi-avg" class="kpi-value text-purple">0.0%</strong>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Personal Pass Rate</span>
+                        <strong id="student-kpi-passrate" class="kpi-value text-green">0%</strong>
+                    </div>
+                </div>
+
                 <div class="tabs-bar">
                     <button type="button" class="tab-btn active" data-student-tab="exams">Available Examinations</button>
                     <button type="button" class="tab-btn" data-student-tab="history">My Assessment History &amp; Reports</button>
@@ -280,6 +299,7 @@
             <header class="topbar topbar-blue">
                 <div id="result-topbar-title" class="topbar-brand">Examination Result Scorecard</div>
                 <div class="topbar-actions">
+                    <button type="button" id="result-print-btn" class="btn btn-light btn-sm">🖨️ Print Scorecard</button>
                     <button type="button" id="result-summary-btn" class="btn btn-light btn-sm">📄 View Scorecard Summary</button>
                     <button type="button" id="result-return-btn" class="btn btn-light btn-sm">← Return to Dashboard</button>
                 </div>

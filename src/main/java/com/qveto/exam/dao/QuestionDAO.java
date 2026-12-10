@@ -118,6 +118,24 @@ public class QuestionDAO {
     }
 
     /**
+     * Unlinks a question from a specific exam without deleting it from the reusable question bank.
+     */
+    public boolean unlinkQuestionFromExam(int examId, int questionId) {
+        String sql = "DELETE FROM exam_questions WHERE exam_id = ? AND question_id = ?";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, examId);
+            stmt.setInt(2, questionId);
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.err.println("[QuestionDAO] unlinkQuestionFromExam error: " + e.getMessage());
+        }
+        return false;
+    }
+
+    /**
      * Deletes a question from the question bank.
      */
     public boolean deleteQuestion(int questionId) {

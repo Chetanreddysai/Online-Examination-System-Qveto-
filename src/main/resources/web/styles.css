@@ -953,3 +953,21 @@ textarea:focus {
         justify-items: start;
     }
 }
+
+@media print {
+    .topbar,
+    .toolbar,
+    .toast-container,
+    .modal-backdrop,
+    #result-inspect-btn,
+    .table-footer .muted {
+        display: none !important;
+    }
+    body {
+        background: #ffffff;
+    }
+    .card {
+        box-shadow: none;
+        border: 1px solid #cbd5e1;
+    }
+}

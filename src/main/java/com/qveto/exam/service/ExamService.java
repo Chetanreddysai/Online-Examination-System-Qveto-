@@ -242,6 +242,68 @@ public class ExamService {
     }
 
     /**
+     * Unlinks a question from an exam while preserving it in the reusable question bank.
+     */
+    public ValidationResult unlinkQuestionFromExam(int examId, int questionId) {
+        if (examId <= 0 || questionId <= 0) {
+            return ValidationResult.failure("Valid examination and question IDs are required.");
+        }
+
+        if (DBConnection.isDatabaseConnected()) {
+            boolean removed = questionDAO.unlinkQuestionFromExam(examId, questionId);
+            if (!removed) {
+                return ValidationResult.failure("Question mapping not found for this examination.");
+            }
+            return ValidationResult.success();
+        }
+
+        List<Question> mapped = store().examQuestions().get(examId);
+        if (mapped == null) {
+            return ValidationResult.failure("Question mapping not found for this examination.");
+        }
+
+        Question removedQuestion = null;
+        for (Question q : mapped) {
+            if (q.getQuestionId() == questionId) {
+                removedQuestion = q;
+                break;
+            }
+        }
+        if (removedQuestion == null) {
+            return ValidationResult.failure("Question is not currently linked to this examination.");
+        }
+
+        mapped.remove(removedQuestion);
+
+        // Ensure question remains reusable in standalone bank if not linked to any other exam
+        boolean linkedElsewhere = false;
+        for (List<Question> otherList : store().examQuestions().values()) {
+            for (Question q : otherList) {
+                if (q.getQuestionId() == questionId) {
+                    linkedElsewhere = true;
+                    break;
+                }
+            }
+            if (linkedElsewhere) break;
+        }
+        if (!linkedElsewhere) {
+            boolean inStandalone = false;
+            for (Question q : store().standaloneQuestions()) {
+                if (q.getQuestionId() == questionId) {
+                    inStandalone = true;
+                    break;
+                }
+            }
+            if (!inStandalone) {
+                store().standaloneQuestions().add(removedQuestion);
+            }
+        }
+
+        store().save();
+        return ValidationResult.success();
+    }
+
+    /**
      * Initializes a new student exam attempt session.
      */
     public ExamAttempt startAttempt(int userId, int examId) {

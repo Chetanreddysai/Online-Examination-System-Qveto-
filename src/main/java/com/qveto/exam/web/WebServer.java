@@ -221,6 +221,16 @@ public class WebServer {
                 handleLinkQuestionToExam(exchange, examId);
                 return;
             }
+            if ("DELETE".equals(method) && path.matches("^/api/exams/\\d+/questions/\\d+$")) {
+                if (currentUser.getRole() != Role.ADMIN) {
+                    sendJson(exchange, 403, Map.of("error", "Administrator privileges required."));
+                    return;
+                }
+                int examId = extractId(path, 3);
+                int questionId = extractId(path, 5);
+                handleUnlinkQuestionFromExam(exchange, examId, questionId);
+                return;
+            }
 
             // Question Bank routes (Admin)
             if ("GET".equals(method) && "/api/questions".equals(path)) {
@@ -473,6 +483,29 @@ public class WebServer {
         Map<String, Object> body = readJsonBody(exchange);
         int questionId = JsonUtil.asInt(body, "questionId", 0);
         ValidationResult res = examService.linkExistingQuestionToExam(examId, questionId);
+        if (!res.isValid()) {
+            sendJson(exchange, 400, Map.of("error", res.getFirstError()));
+            return;
+        }
+        List<Question> updated = examService.getQuestionsForExam(examId);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Question q : updated) {
+            out.add(questionToMap(q, true));
+        }
+        sendJson(exchange, 200, Map.of(
+                "ok", true,
+                "linkedQuestionCount", out.size(),
+                "questions", out
+        ));
+    }
+
+    private void handleUnlinkQuestionFromExam(HttpExchange exchange, int examId, int questionId) throws IOException {
+        Exam exam = findExamById(examId);
+        if (exam == null) {
+            sendJson(exchange, 404, Map.of("error", "Examination not found."));
+            return;
+        }
+        ValidationResult res = examService.unlinkQuestionFromExam(examId, questionId);
         if (!res.isValid()) {
             sendJson(exchange, 400, Map.of("error", res.getFirstError()));
             return;
