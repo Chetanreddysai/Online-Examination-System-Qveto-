@@ -159,6 +159,86 @@ public class WebServerTest {
         }
     }
 
+    @SuppressWarnings("unchecked")
+    public void testAdminExamQuestionManagerEndpoints() throws Exception {
+        WebServer server = new WebServer(0);
+        server.start();
+        try {
+            String base = server.getBaseUrl();
+
+            String studentToken = JsonUtil.asString(JsonUtil.parseObject(
+                    postJson(base + "/api/auth/login",
+                            Map.of("email", "student1@qveto.com", "password", "Student@123"), null).body()),
+                    "token");
+            String adminToken = JsonUtil.asString(JsonUtil.parseObject(
+                    postJson(base + "/api/auth/login",
+                            Map.of("email", "admin@qveto.com", "password", "Admin@123"), null).body()),
+                    "token");
+
+            // Student role guards on exam-questions manager endpoints
+            HttpResponse<String> studentGet = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/exams/1/questions"))
+                            .header("X-Session-Token", studentToken)
+                            .GET().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(403, studentGet.statusCode(), "Student must receive 403 on GET /api/exams/{id}/questions");
+
+            HttpResponse<String> studentPost = postJson(base + "/api/exams/1/questions",
+                    Map.of("questionId", 1), studentToken);
+            Assert.assertEquals(403, studentPost.statusCode(), "Student must receive 403 on POST /api/exams/{id}/questions");
+
+            // Admin creates a new exam (initially 0 linked questions)
+            HttpResponse<String> createExamRes = postJson(base + "/api/exams", Map.of(
+                    "title", "Web Question Manager Exam",
+                    "description", "Testing exam-question linking endpoint",
+                    "durationMinutes", 20,
+                    "totalQuestions", 2,
+                    "totalMarks", 20.0,
+                    "passingPercentage", 50.0,
+                    "active", true
+            ), adminToken);
+            Assert.assertEquals(201, createExamRes.statusCode(), "Admin should create exam");
+            Map<String, Object> createdExam = (Map<String, Object>) JsonUtil.parseObject(createExamRes.body()).get("exam");
+            int examId = JsonUtil.asInt(createdExam, "examId", 0);
+            Assert.assertEquals(0, JsonUtil.asInt(createdExam, "linkedQuestionCount", -1), "Newly created exam starts with 0 linked questions");
+
+            // Create a standalone question in the bank and link it to the exam
+            HttpResponse<String> createQRes = postJson(base + "/api/questions", Map.of(
+                    "subject", "Web",
+                    "questionText", "Which HTTP status code means Forbidden?",
+                    "optionA", "401",
+                    "optionB", "403",
+                    "optionC", "404",
+                    "optionD", "500",
+                    "correctOption", "B",
+                    "marks", 10.0,
+                    "examId", 0
+            ), adminToken);
+            Assert.assertEquals(201, createQRes.statusCode(), "Admin should create standalone question");
+            Map<String, Object> createdQ = (Map<String, Object>) JsonUtil.parseObject(createQRes.body()).get("question");
+            int qId = JsonUtil.asInt(createdQ, "questionId", 0);
+
+            HttpResponse<String> linkRes = postJson(base + "/api/exams/" + examId + "/questions",
+                    Map.of("questionId", qId), adminToken);
+            Assert.assertEquals(200, linkRes.statusCode(), "Admin should link existing bank question to exam");
+            Map<String, Object> linkPayload = JsonUtil.parseObject(linkRes.body());
+            Assert.assertEquals(1, JsonUtil.asInt(linkPayload, "linkedQuestionCount", 0), "Linked count should update to 1");
+
+            HttpResponse<String> getMappedRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/exams/" + examId + "/questions"))
+                            .header("X-Session-Token", adminToken)
+                            .GET().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(200, getMappedRes.statusCode(), "GET /api/exams/{id}/questions should succeed for Admin");
+            List<Object> mappedList = (List<Object>) JsonUtil.parseObject(getMappedRes.body()).get("questions");
+            Assert.assertEquals(1, mappedList.size(), "Mapped question list must contain linked question");
+        } finally {
+            server.stop();
+        }
+    }
+
     private HttpResponse<String> postJson(String url, Map<String, Object> body, String token) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                 .header("Content-Type", "application/json")

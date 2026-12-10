@@ -118,4 +118,24 @@ public class ExamServiceTest {
         ValidationResult success = authService.updatePassword(student.getUserId(), "Student@123", "NewSecret@123", "NewSecret@123");
         assertTrue(success.isValid(), "Valid password change must succeed");
     }
+
+    public void testLinkExistingQuestionToExam() {
+        setUp();
+        Exam exam = new Exam(0, "Linked Bank Exam", "Exam linked from bank", 20, 1, 10.0, 50.0, true);
+        assertTrue(examService.createExam(exam).isValid(), "Exam creation should succeed");
+
+        Question standalone = new Question(0, "Security", "Which protocol encrypts HTTP traffic?",
+                "FTP", "TLS/HTTPS", "Telnet", "SNMP", "B", 10.0);
+        assertTrue(examService.addQuestionToBank(standalone, null).isValid(), "Standalone question creation should succeed");
+
+        ValidationResult linked = examService.linkExistingQuestionToExam(exam.getExamId(), standalone.getQuestionId());
+        assertTrue(linked.isValid(), "Linking existing question to exam should succeed");
+
+        List<Question> mapped = examService.getQuestionsForExam(exam.getExamId());
+        assertEquals(1, mapped.size(), "Mapped question count should be 1");
+        assertEquals(standalone.getQuestionId(), mapped.get(0).getQuestionId(), "Linked question ID must match");
+
+        ValidationResult duplicate = examService.linkExistingQuestionToExam(exam.getExamId(), standalone.getQuestionId());
+        assertFalse(duplicate.isValid(), "Duplicate linking of same question should be rejected");
+    }
 }
