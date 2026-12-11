@@ -1292,57 +1292,60 @@
         loadAdminDashboard();
     });
 
-    $('admin-create-exam-btn').addEventListener('click', () => {
-        openModal('New Examination Configuration', `
+    function openExamEditorModal(existingExam) {
+        const isEdit = Boolean(existingExam);
+        openModal(isEdit ? `Edit Examination — ${existingExam.title}` : 'New Examination Configuration', `
             <div id="ce-err" class="alert hidden"></div>
             <form id="ce-form" class="form-stack">
                 <div class="field-group">
                     <label>Examination Title</label>
-                    <input id="ce-title" type="text" required>
+                    <input id="ce-title" type="text" value="${isEdit ? escapeHtml(existingExam.title) : ''}" required>
                 </div>
                 <div class="field-group">
                     <label>Description &amp; Syllabus</label>
-                    <textarea id="ce-desc" rows="3"></textarea>
+                    <textarea id="ce-desc" rows="3">${isEdit ? escapeHtml(existingExam.description || '') : ''}</textarea>
                 </div>
                 <div class="demo-actions">
-                    <div class="field-group"><label>Duration (Mins)</label><input id="ce-dur" type="number" value="30" min="5" max="300"></div>
-                    <div class="field-group"><label>Total Questions</label><input id="ce-q" type="number" value="10" min="1" max="100"></div>
+                    <div class="field-group"><label>Duration (Mins)</label><input id="ce-dur" type="number" value="${isEdit ? existingExam.durationMinutes : 30}" min="5" max="300"></div>
+                    <div class="field-group"><label>Total Questions</label><input id="ce-q" type="number" value="${isEdit ? existingExam.totalQuestions : 10}" min="1" max="100"></div>
                 </div>
                 <div class="demo-actions">
-                    <div class="field-group"><label>Total Marks</label><input id="ce-marks" type="number" value="100" step="0.5"></div>
-                    <div class="field-group"><label>Passing %</label><input id="ce-pass" type="number" value="50" step="0.5"></div>
+                    <div class="field-group"><label>Total Marks</label><input id="ce-marks" type="number" value="${isEdit ? existingExam.totalMarks : 100}" step="0.5"></div>
+                    <div class="field-group"><label>Passing %</label><input id="ce-pass" type="number" value="${isEdit ? existingExam.passingPercentage : 50}" step="0.5"></div>
                 </div>
+                ${isEdit ? '' : `
                 <label class="check-inline">
                     <input id="ce-open-qm" type="checkbox" checked>
                     <span>Open Question Manager right after saving to add/link questions</span>
-                </label>
-                <button type="submit" class="btn btn-primary">Save &amp; Publish Exam</button>
+                </label>`}
+                <button type="submit" class="btn btn-primary">${isEdit ? 'Save Exam Changes' : 'Save &amp; Publish Exam'}</button>
             </form>
         `);
         $('ce-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             try {
-                const openQm = $('ce-open-qm').checked;
-                const created = await api('/api/exams', {
-                    method: 'POST',
-                    body: {
-                        title: $('ce-title').value,
-                        description: $('ce-desc').value,
-                        durationMinutes: Number($('ce-dur').value),
-                        totalQuestions: Number($('ce-q').value),
-                        totalMarks: Number($('ce-marks').value),
-                        passingPercentage: Number($('ce-pass').value),
-                        active: true
-                    }
+                const openQm = !isEdit && $('ce-open-qm') ? $('ce-open-qm').checked : false;
+                const payload = {
+                    title: $('ce-title').value,
+                    description: $('ce-desc').value,
+                    durationMinutes: Number($('ce-dur').value),
+                    totalQuestions: Number($('ce-q').value),
+                    totalMarks: Number($('ce-marks').value),
+                    passingPercentage: Number($('ce-pass').value),
+                    active: isEdit ? existingExam.active : true
+                };
+                const saved = await api(isEdit ? `/api/exams/${existingExam.examId}` : '/api/exams', {
+                    method: isEdit ? 'PUT' : 'POST',
+                    body: payload
                 });
                 closeModal();
-                showToast('Examination published successfully!', 'success');
+                showToast(isEdit ? 'Examination updated successfully!' : 'Examination published successfully!', 'success');
                 await loadAdminDashboard();
-                if (created.exam && created.exam.examId) {
-                    state.selectedAdminExamId = created.exam.examId;
+                if (saved.exam && saved.exam.examId) {
+                    state.selectedAdminExamId = saved.exam.examId;
                     renderAdminExams();
                     if (openQm) {
-                        openExamQuestionsModal(created.exam.examId);
+                        openExamQuestionsModal(saved.exam.examId);
                     }
                 }
             } catch (err) {
@@ -1350,6 +1353,13 @@
                 $('ce-err').className = 'alert';
             }
         });
+    }
+
+    $('admin-create-exam-btn').addEventListener('click', () => openExamEditorModal(null));
+    $('admin-edit-exam-btn').addEventListener('click', () => {
+        const selected = state.adminExams.find((ex) => ex.examId === state.selectedAdminExamId);
+        if (!selected) return showToast('Select an exam row first.', 'error');
+        openExamEditorModal(selected);
     });
 
     function renderAdminQuestions() {
@@ -1374,8 +1384,44 @@
                 <td>${escapeHtml(item.questionText)}</td>
                 <td>Option ${escapeHtml(item.correctOption)}</td>
                 <td>${item.marks}</td>
+                <td>
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-secondary btn-sm qb-view-btn" data-qid="${item.questionId}">View</button>
+                        <button type="button" class="btn btn-danger btn-sm qb-del-btn" data-qid="${item.questionId}">Delete</button>
+                    </div>
+                </td>
             `;
             tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll('.qb-view-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const item = state.adminQuestions.find((x) => x.questionId === Number(btn.dataset.qid));
+                if (!item) return;
+                const opts = ['A', 'B', 'C', 'D'].map((ltr) => {
+                    const isKey = ltr === item.correctOption;
+                    return `<div class="inspect-opt ${isKey ? 'correct' : ''}"><strong>Option ${ltr}:</strong> ${escapeHtml(item['option' + ltr])}${isKey ? ' <strong class="text-green">[✔ Key]</strong>' : ''}</div>`;
+                }).join('');
+                openModal(`Question #${item.questionId} — ${item.subject}`, `
+                    <p class="bold" style="margin-bottom:12px;">${escapeHtml(item.questionText)}</p>
+                    ${opts}
+                    <p class="muted small" style="margin-top:10px;">Marks: ${item.marks}</p>
+                `);
+            });
+        });
+
+        tbody.querySelectorAll('.qb-del-btn').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const qId = Number(btn.dataset.qid);
+                if (!window.confirm(`Delete Question #${qId} permanently from the Question Bank and all linked exams?`)) return;
+                try {
+                    await api(`/api/questions/${qId}`, { method: 'DELETE' });
+                    showToast(`Question #${qId} deleted.`, 'success');
+                    loadAdminDashboard();
+                } catch (err) {
+                    showToast(err.message, 'error');
+                }
+            });
         });
     }
 

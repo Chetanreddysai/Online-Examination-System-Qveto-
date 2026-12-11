@@ -50,6 +50,19 @@ public class ExamService {
         return new ArrayList<>(store().exams());
     }
 
+    /**
+     * Retrieves all configured examinations (active and inactive) for Admin management.
+     */
+    public List<Exam> getAllExams() {
+        if (DBConnection.isDatabaseConnected()) {
+            List<Exam> exams = examDAO.getAllExams();
+            if (!exams.isEmpty()) {
+                return exams;
+            }
+        }
+        return new ArrayList<>(store().exams());
+    }
+
     public List<Question> getQuestionsForExam(int examId) {
         if (DBConnection.isDatabaseConnected()) {
             List<Question> questions = questionDAO.getQuestionsForExam(examId);
@@ -119,6 +132,49 @@ public class ExamService {
     }
 
     /**
+     * Updates configuration details of an existing examination paper.
+     */
+    public ValidationResult updateExam(Exam updatedExam) {
+        if (updatedExam == null || updatedExam.getExamId() <= 0) {
+            return ValidationResult.failure("Valid examination payload with ID is required.");
+        }
+
+        ValidationResult val = InputValidator.validateExam(
+                updatedExam.getTitle(),
+                updatedExam.getDurationMinutes(),
+                updatedExam.getTotalQuestions(),
+                updatedExam.getTotalMarks(),
+                updatedExam.getPassingPercentage()
+        );
+        if (!val.isValid()) {
+            return val;
+        }
+
+        if (DBConnection.isDatabaseConnected()) {
+            boolean saved = examDAO.updateExam(updatedExam);
+            if (!saved) {
+                return ValidationResult.failure("Examination not found or database update failed.");
+            }
+            return ValidationResult.success();
+        }
+
+        for (Exam existing : store().exams()) {
+            if (existing.getExamId() == updatedExam.getExamId()) {
+                existing.setTitle(updatedExam.getTitle().trim());
+                existing.setDescription(updatedExam.getDescription());
+                existing.setDurationMinutes(updatedExam.getDurationMinutes());
+                existing.setTotalQuestions(updatedExam.getTotalQuestions());
+                existing.setTotalMarks(updatedExam.getTotalMarks());
+                existing.setPassingPercentage(updatedExam.getPassingPercentage());
+                existing.setActive(updatedExam.isActive());
+                store().save();
+                return ValidationResult.success();
+            }
+        }
+        return ValidationResult.failure("Examination not found.");
+    }
+
+    /**
      * Adds a new multiple-choice question to the question bank and optionally maps it to an exam.
      */
     public ValidationResult addQuestionToBank(Question question, Integer targetExamId) {
@@ -162,6 +218,36 @@ public class ExamService {
         }
         store().save();
 
+        return ValidationResult.success();
+    }
+
+    /**
+     * Deletes a question permanently from the reusable Question Bank and unlinks it from any exams.
+     */
+    public ValidationResult deleteQuestionFromBank(int questionId) {
+        if (questionId <= 0) {
+            return ValidationResult.failure("Valid question ID is required.");
+        }
+
+        if (DBConnection.isDatabaseConnected()) {
+            boolean deleted = questionDAO.deleteQuestion(questionId);
+            if (!deleted) {
+                return ValidationResult.failure("Question not found or database delete failed.");
+            }
+            return ValidationResult.success();
+        }
+
+        boolean removed = store().standaloneQuestions().removeIf(q -> q.getQuestionId() == questionId);
+        for (List<Question> mapped : store().examQuestions().values()) {
+            if (mapped.removeIf(q -> q.getQuestionId() == questionId)) {
+                removed = true;
+            }
+        }
+
+        if (!removed) {
+            return ValidationResult.failure("Question not found in central question bank.");
+        }
+        store().save();
         return ValidationResult.success();
     }
 

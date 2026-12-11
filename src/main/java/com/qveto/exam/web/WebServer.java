@@ -193,6 +193,15 @@ public class WebServer {
                 handleCreateExam(exchange);
                 return;
             }
+            if ("PUT".equals(method) && path.matches("^/api/exams/\\d+$")) {
+                if (currentUser.getRole() != Role.ADMIN) {
+                    sendJson(exchange, 403, Map.of("error", "Administrator privileges required."));
+                    return;
+                }
+                int examId = extractId(path, 3);
+                handleUpdateExam(exchange, examId);
+                return;
+            }
             if ("POST".equals(method) && path.matches("^/api/exams/\\d+/toggle$")) {
                 if (currentUser.getRole() != Role.ADMIN) {
                     sendJson(exchange, 403, Map.of("error", "Administrator privileges required."));
@@ -247,6 +256,15 @@ public class WebServer {
                     return;
                 }
                 handleAddQuestion(exchange);
+                return;
+            }
+            if ("DELETE".equals(method) && path.matches("^/api/questions/\\d+$")) {
+                if (currentUser.getRole() != Role.ADMIN) {
+                    sendJson(exchange, 403, Map.of("error", "Administrator privileges required."));
+                    return;
+                }
+                int questionId = extractId(path, 3);
+                handleDeleteQuestion(exchange, questionId);
                 return;
             }
 
@@ -400,7 +418,9 @@ public class WebServer {
     }
 
     private void handleListExams(HttpExchange exchange, User currentUser) throws IOException {
-        List<Exam> exams = examService.getAvailableExams();
+        List<Exam> exams = currentUser.getRole() == Role.ADMIN
+                ? examService.getAllExams()
+                : examService.getAvailableExams();
         List<Map<String, Object>> out = new ArrayList<>();
         for (Exam ex : exams) {
             if (currentUser.getRole() == Role.ADMIN || ex.isActive()) {
@@ -413,13 +433,7 @@ public class WebServer {
     private void handleCreateExam(HttpExchange exchange) throws IOException {
         Map<String, Object> body = readJsonBody(exchange);
         Exam exam = new Exam();
-        exam.setTitle(JsonUtil.asString(body, "title"));
-        exam.setDescription(JsonUtil.asString(body, "description"));
-        exam.setDurationMinutes(JsonUtil.asInt(body, "durationMinutes", 30));
-        exam.setTotalQuestions(JsonUtil.asInt(body, "totalQuestions", 10));
-        exam.setTotalMarks(JsonUtil.asDouble(body, "totalMarks", 100.0));
-        exam.setPassingPercentage(JsonUtil.asDouble(body, "passingPercentage", 50.0));
-        exam.setActive(JsonUtil.asBoolean(body, "active", true));
+        populateExamFromJson(exam, body, true);
 
         ValidationResult res = examService.createExam(exam);
         if (!res.isValid()) {
@@ -427,6 +441,44 @@ public class WebServer {
             return;
         }
         sendJson(exchange, 201, Map.of("ok", true, "exam", examToMap(exam)));
+    }
+
+    private void handleUpdateExam(HttpExchange exchange, int examId) throws IOException {
+        Exam existing = findExamById(examId);
+        if (existing == null) {
+            sendJson(exchange, 404, Map.of("error", "Examination not found."));
+            return;
+        }
+        Map<String, Object> body = readJsonBody(exchange);
+        Exam updated = new Exam();
+        updated.setExamId(examId);
+        populateExamFromJson(updated, body, existing.isActive());
+
+        ValidationResult res = examService.updateExam(updated);
+        if (!res.isValid()) {
+            sendJson(exchange, 400, Map.of("error", res.getFirstError()));
+            return;
+        }
+        sendJson(exchange, 200, Map.of("ok", true, "exam", examToMap(updated)));
+    }
+
+    private void handleDeleteQuestion(HttpExchange exchange, int questionId) throws IOException {
+        ValidationResult res = examService.deleteQuestionFromBank(questionId);
+        if (!res.isValid()) {
+            sendJson(exchange, 404, Map.of("error", res.getFirstError()));
+            return;
+        }
+        sendJson(exchange, 200, Map.of("ok", true));
+    }
+
+    private void populateExamFromJson(Exam exam, Map<String, Object> body, boolean defaultActive) {
+        exam.setTitle(JsonUtil.asString(body, "title"));
+        exam.setDescription(JsonUtil.asString(body, "description"));
+        exam.setDurationMinutes(JsonUtil.asInt(body, "durationMinutes", 30));
+        exam.setTotalQuestions(JsonUtil.asInt(body, "totalQuestions", 10));
+        exam.setTotalMarks(JsonUtil.asDouble(body, "totalMarks", 100.0));
+        exam.setPassingPercentage(JsonUtil.asDouble(body, "passingPercentage", 50.0));
+        exam.setActive(JsonUtil.asBoolean(body, "active", defaultActive));
     }
 
     private void handleListQuestions(HttpExchange exchange) throws IOException {
@@ -728,7 +780,7 @@ public class WebServer {
     }
 
     private Exam findExamById(int examId) {
-        for (Exam ex : examService.getAvailableExams()) {
+        for (Exam ex : examService.getAllExams()) {
             if (ex.getExamId() == examId) {
                 return ex;
             }

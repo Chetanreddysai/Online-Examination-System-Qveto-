@@ -117,6 +117,30 @@ public class ExamDAO {
         return false;
     }
 
+    public boolean updateExam(Exam exam) {
+        String sql = "UPDATE exams SET title = ?, description = ?, duration_minutes = ?, " +
+                     "total_questions = ?, total_marks = ?, passing_percentage = ?, is_active = ? " +
+                     "WHERE exam_id = ?";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, exam.getTitle().trim());
+            stmt.setString(2, exam.getDescription());
+            stmt.setInt(3, exam.getDurationMinutes());
+            stmt.setInt(4, exam.getTotalQuestions());
+            stmt.setDouble(5, exam.getTotalMarks());
+            stmt.setDouble(6, exam.getPassingPercentage());
+            stmt.setBoolean(7, exam.isActive());
+            stmt.setInt(8, exam.getExamId());
+
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.err.println("[ExamDAO] updateExam error: " + e.getMessage());
+        }
+        return false;
+    }
+
     private Exam mapResultSetToExam(ResultSet rs) throws SQLException {
         Exam exam = new Exam();
         exam.setExamId(rs.getInt("exam_id"));
