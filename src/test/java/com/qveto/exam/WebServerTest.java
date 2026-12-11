@@ -259,6 +259,101 @@ public class WebServerTest {
         }
     }
 
+    @SuppressWarnings("unchecked")
+    public void testAdminUpdateExamAndDeleteQuestionEndpoints() throws Exception {
+        WebServer server = new WebServer(0);
+        server.start();
+        try {
+            String base = server.getBaseUrl();
+
+            String studentToken = JsonUtil.asString(JsonUtil.parseObject(
+                    postJson(base + "/api/auth/login",
+                            Map.of("email", "student1@qveto.com", "password", "Student@123"), null).body()),
+                    "token");
+            String adminToken = JsonUtil.asString(JsonUtil.parseObject(
+                    postJson(base + "/api/auth/login",
+                            Map.of("email", "admin@qveto.com", "password", "Admin@123"), null).body()),
+                    "token");
+
+            // Role guards: Student must get 403 on PUT /api/exams/{id} and DELETE /api/questions/{id}
+            HttpResponse<String> studentPut = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/exams/1"))
+                            .header("Content-Type", "application/json")
+                            .header("X-Session-Token", studentToken)
+                            .PUT(HttpRequest.BodyPublishers.ofString(JsonUtil.stringify(Map.of("title", "Illegal Edit"))))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(403, studentPut.statusCode(), "Student must receive 403 on PUT /api/exams/{id}");
+
+            HttpResponse<String> studentDelQ = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/questions/1"))
+                            .header("X-Session-Token", studentToken)
+                            .DELETE().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(403, studentDelQ.statusCode(), "Student must receive 403 on DELETE /api/questions/{id}");
+
+            // Admin creates exam then edits its title and duration
+            HttpResponse<String> createRes = postJson(base + "/api/exams", Map.of(
+                    "title", "Draft Exam V1",
+                    "description", "Before edit",
+                    "durationMinutes", 20,
+                    "totalQuestions", 5,
+                    "totalMarks", 50.0,
+                    "passingPercentage", 50.0,
+                    "active", true
+            ), adminToken);
+            Assert.assertEquals(201, createRes.statusCode());
+            int examId = JsonUtil.asInt((Map<String, Object>) JsonUtil.parseObject(createRes.body()).get("exam"), "examId", 0);
+
+            HttpResponse<String> updateRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/exams/" + examId))
+                            .header("Content-Type", "application/json")
+                            .header("X-Session-Token", adminToken)
+                            .PUT(HttpRequest.BodyPublishers.ofString(JsonUtil.stringify(Map.of(
+                                    "title", "Draft Exam V2",
+                                    "description", "After edit",
+                                    "durationMinutes", 40,
+                                    "totalQuestions", 8,
+                                    "totalMarks", 80.0,
+                                    "passingPercentage", 60.0
+                            ))))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(200, updateRes.statusCode(), "Admin PUT /api/exams/{id} should succeed");
+            Map<String, Object> updatedExam = (Map<String, Object>) JsonUtil.parseObject(updateRes.body()).get("exam");
+            Assert.assertEquals("Draft Exam V2", JsonUtil.asString(updatedExam, "title"), "Updated title must be returned");
+            Assert.assertEquals(40, JsonUtil.asInt(updatedExam, "durationMinutes", 0), "Updated duration must be persisted");
+
+            // Create and then delete a question from bank
+            HttpResponse<String> createQRes = postJson(base + "/api/questions", Map.of(
+                    "subject", "Temp",
+                    "questionText", "Delete me question?",
+                    "optionA", "Yes",
+                    "optionB", "No",
+                    "optionC", "Maybe",
+                    "optionD", "Never",
+                    "correctOption", "A",
+                    "marks", 5.0,
+                    "examId", examId
+            ), adminToken);
+            Assert.assertEquals(201, createQRes.statusCode());
+            int qId = JsonUtil.asInt((Map<String, Object>) JsonUtil.parseObject(createQRes.body()).get("question"), "questionId", 0);
+
+            HttpResponse<String> delQRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/questions/" + qId))
+                            .header("X-Session-Token", adminToken)
+                            .DELETE().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(200, delQRes.statusCode(), "Admin DELETE /api/questions/{id} should return 200 OK");
+        } finally {
+            server.stop();
+        }
+    }
+
     private HttpResponse<String> postJson(String url, Map<String, Object> body, String token) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                 .header("Content-Type", "application/json")

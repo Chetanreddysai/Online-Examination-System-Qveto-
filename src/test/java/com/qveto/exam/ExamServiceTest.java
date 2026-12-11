@@ -151,4 +151,44 @@ public class ExamServiceTest {
         }
         assertTrue(stillInBank, "Unlinked question must remain preserved in reusable Question Bank");
     }
+
+    public void testUpdateExamAndDeleteQuestion() {
+        setUp();
+        Exam exam = new Exam(0, "Original Exam Title", "Initial syllabus", 20, 5, 50.0, 40.0, true);
+        assertTrue(examService.createExam(exam).isValid(), "Initial exam creation should succeed");
+
+        Exam updated = new Exam(exam.getExamId(), "Updated Exam Title", "Updated syllabus", 45, 10, 100.0, 60.0, true);
+        ValidationResult updateRes = examService.updateExam(updated);
+        assertTrue(updateRes.isValid(), "Exam update with valid fields should succeed");
+
+        Exam refreshed = null;
+        for (Exam ex : examService.getAllExams()) {
+            if (ex.getExamId() == exam.getExamId()) {
+                refreshed = ex;
+                break;
+            }
+        }
+        assertNotNull(refreshed, "Updated exam must be present in catalog");
+        assertEquals("Updated Exam Title", refreshed.getTitle());
+        assertEquals(45, refreshed.getDurationMinutes());
+        assertEquals(100.0, refreshed.getTotalMarks());
+
+        Question q = new Question(0, "TempSubject", "Disposable question statement?",
+                "Opt A", "Opt B", "Opt C", "Opt D", "A", 10.0);
+        assertTrue(examService.addQuestionToBank(q, exam.getExamId()).isValid(), "Adding question linked to exam should succeed");
+        assertEquals(1, examService.getQuestionsForExam(exam.getExamId()).size());
+
+        ValidationResult deleteRes = examService.deleteQuestionFromBank(q.getQuestionId());
+        assertTrue(deleteRes.isValid(), "Deleting existing question must succeed");
+        assertEquals(0, examService.getQuestionsForExam(exam.getExamId()).size(), "Deleted question must be removed from mapped exam");
+
+        boolean foundInBank = false;
+        for (Question item : examService.getAllQuestionBank()) {
+            if (item.getQuestionId() == q.getQuestionId()) {
+                foundInBank = true;
+                break;
+            }
+        }
+        assertFalse(foundInBank, "Deleted question must not remain in Question Bank");
+    }
 }
