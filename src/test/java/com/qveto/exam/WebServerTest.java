@@ -354,6 +354,99 @@ public class WebServerTest {
         }
     }
 
+    @SuppressWarnings("unchecked")
+    public void testAdminUpdateQuestionAndAttemptAbandonEndpoints() throws Exception {
+        WebServer server = new WebServer(0);
+        server.start();
+        try {
+            String base = server.getBaseUrl();
+
+            String studentToken = JsonUtil.asString(JsonUtil.parseObject(
+                    postJson(base + "/api/auth/login",
+                            Map.of("email", "student1@qveto.com", "password", "Student@123"), null).body()),
+                    "token");
+            String adminToken = JsonUtil.asString(JsonUtil.parseObject(
+                    postJson(base + "/api/auth/login",
+                            Map.of("email", "admin@qveto.com", "password", "Admin@123"), null).body()),
+                    "token");
+
+            // Student role guard on PUT /api/questions/{id}
+            HttpResponse<String> studentPutQ = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/questions/1"))
+                            .header("Content-Type", "application/json")
+                            .header("X-Session-Token", studentToken)
+                            .PUT(HttpRequest.BodyPublishers.ofString(JsonUtil.stringify(Map.of("subject", "Hack"))))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(403, studentPutQ.statusCode(), "Student must receive 403 on PUT /api/questions/{id}");
+
+            // Admin creates then edits a question
+            HttpResponse<String> createQRes = postJson(base + "/api/questions", Map.of(
+                    "subject", "Core Java",
+                    "questionText", "Original question prompt?",
+                    "optionA", "Alpha",
+                    "optionB", "Beta",
+                    "optionC", "Gamma",
+                    "optionD", "Delta",
+                    "correctOption", "A",
+                    "marks", 5.0,
+                    "examId", 0
+            ), adminToken);
+            Assert.assertEquals(201, createQRes.statusCode());
+            int qId = JsonUtil.asInt((Map<String, Object>) JsonUtil.parseObject(createQRes.body()).get("question"), "questionId", 0);
+
+            HttpResponse<String> updateQRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/questions/" + qId))
+                            .header("Content-Type", "application/json")
+                            .header("X-Session-Token", adminToken)
+                            .PUT(HttpRequest.BodyPublishers.ofString(JsonUtil.stringify(Map.of(
+                                    "subject", "Java Concurrency",
+                                    "questionText", "Edited question prompt?",
+                                    "optionA", "Thread",
+                                    "optionB", "Runnable",
+                                    "optionC", "Executor",
+                                    "optionD", "Future",
+                                    "correctOption", "C",
+                                    "marks", 12.0
+                            ))))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(200, updateQRes.statusCode(), "Admin PUT /api/questions/{id} should return 200 OK");
+            Map<String, Object> updatedQ = (Map<String, Object>) JsonUtil.parseObject(updateQRes.body()).get("question");
+            Assert.assertEquals("Java Concurrency", JsonUtil.asString(updatedQ, "subject"));
+            Assert.assertEquals("C", JsonUtil.asString(updatedQ, "correctOption"));
+
+            // Student starts exam attempt then abandons it without leaving history entries
+            HttpResponse<String> histBeforeRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/history"))
+                            .header("X-Session-Token", studentToken)
+                            .GET().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            int historyBefore = ((List<Object>) JsonUtil.parseObject(histBeforeRes.body()).get("history")).size();
+
+            HttpResponse<String> startRes = postJson(base + "/api/attempts/start", Map.of("examId", 1), studentToken);
+            Assert.assertEquals(200, startRes.statusCode());
+            int attemptId = JsonUtil.asInt(JsonUtil.parseObject(startRes.body()), "attemptId", 0);
+
+            HttpResponse<String> abandonRes = postJson(base + "/api/attempts/" + attemptId + "/abandon", Map.of(), studentToken);
+            Assert.assertEquals(200, abandonRes.statusCode(), "Abandon endpoint must return 200 OK");
+
+            HttpResponse<String> histAfterRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/history"))
+                            .header("X-Session-Token", studentToken)
+                            .GET().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            int historyAfter = ((List<Object>) JsonUtil.parseObject(histAfterRes.body()).get("history")).size();
+            Assert.assertEquals(historyBefore, historyAfter, "Abandoned attempt must NOT appear in student Assessment History");
+        } finally {
+            server.stop();
+        }
+    }
+
     private HttpResponse<String> postJson(String url, Map<String, Object> body, String token) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                 .header("Content-Type", "application/json")

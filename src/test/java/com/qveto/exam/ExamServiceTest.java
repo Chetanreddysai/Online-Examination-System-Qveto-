@@ -191,4 +191,26 @@ public class ExamServiceTest {
         }
         assertFalse(foundInBank, "Deleted question must not remain in Question Bank");
     }
+
+    public void testUpdateQuestionInBankAndExamSync() {
+        setUp();
+        Exam exam = new Exam(0, "Question Update Sync Exam", "Verifies question edits sync to linked exams", 15, 1, 10.0, 50.0, true);
+        assertTrue(examService.createExam(exam).isValid());
+
+        Question original = new Question(0, "Networking", "Old TCP port for HTTP?",
+                "21", "80", "25", "110", "B", 10.0);
+        assertTrue(examService.addQuestionToBank(original, exam.getExamId()).isValid());
+
+        Question edited = new Question(original.getQuestionId(), "Web Security", "Standard port for HTTPS TLS?",
+                "80", "443", "22", "8080", "B", 15.0);
+        ValidationResult updateRes = examService.updateQuestionInBank(edited);
+        assertTrue(updateRes.isValid(), "Updating existing question should succeed");
+
+        List<Question> mapped = examService.getQuestionsForExam(exam.getExamId());
+        assertEquals(1, mapped.size());
+        assertEquals("Web Security", mapped.get(0).getSubject(), "Updated subject must sync to linked exam");
+        assertEquals("Standard port for HTTPS TLS?", mapped.get(0).getQuestionText(), "Updated text must sync");
+        assertEquals("443", mapped.get(0).getOptionB(), "Updated option B must sync");
+        assertEquals(15.0, mapped.get(0).getMarks(), "Updated marks must sync");
+    }
 }
