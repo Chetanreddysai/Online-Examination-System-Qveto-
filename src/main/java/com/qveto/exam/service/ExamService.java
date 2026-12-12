@@ -222,6 +222,69 @@ public class ExamService {
     }
 
     /**
+     * Updates an existing question across the central Question Bank and any linked exams.
+     */
+    public ValidationResult updateQuestionInBank(Question updated) {
+        if (updated == null || updated.getQuestionId() <= 0) {
+            return ValidationResult.failure("Valid question payload with ID is required.");
+        }
+
+        ValidationResult val = InputValidator.validateQuestion(
+                updated.getSubject(),
+                updated.getQuestionText(),
+                updated.getOptionA(),
+                updated.getOptionB(),
+                updated.getOptionC(),
+                updated.getOptionD(),
+                updated.getCorrectOption()
+        );
+        if (!val.isValid()) {
+            return val;
+        }
+
+        if (DBConnection.isDatabaseConnected()) {
+            boolean saved = questionDAO.updateQuestion(updated);
+            if (!saved) {
+                return ValidationResult.failure("Question not found or database update failed.");
+            }
+            return ValidationResult.success();
+        }
+
+        boolean found = false;
+        for (Question q : store().standaloneQuestions()) {
+            if (q.getQuestionId() == updated.getQuestionId()) {
+                copyQuestionFields(updated, q);
+                found = true;
+            }
+        }
+        for (List<Question> mapped : store().examQuestions().values()) {
+            for (Question q : mapped) {
+                if (q.getQuestionId() == updated.getQuestionId()) {
+                    copyQuestionFields(updated, q);
+                    found = true;
+                }
+            }
+        }
+
+        if (!found) {
+            return ValidationResult.failure("Question not found in central question bank.");
+        }
+        store().save();
+        return ValidationResult.success();
+    }
+
+    private void copyQuestionFields(Question src, Question dest) {
+        dest.setSubject(src.getSubject().trim());
+        dest.setQuestionText(src.getQuestionText().trim());
+        dest.setOptionA(src.getOptionA().trim());
+        dest.setOptionB(src.getOptionB().trim());
+        dest.setOptionC(src.getOptionC().trim());
+        dest.setOptionD(src.getOptionD().trim());
+        dest.setCorrectOption(src.getCorrectOption().trim().toUpperCase());
+        dest.setMarks(src.getMarks());
+    }
+
+    /**
      * Deletes a question permanently from the reusable Question Bank and unlinks it from any exams.
      */
     public ValidationResult deleteQuestionFromBank(int questionId) {

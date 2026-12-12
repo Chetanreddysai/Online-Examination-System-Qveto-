@@ -763,6 +763,33 @@
     $('exam-clear-btn').addEventListener('click', clearCurrentOption);
     $('exam-flag-btn').addEventListener('click', toggleCurrentFlag);
     $('exam-submit-btn').addEventListener('click', confirmManualSubmit);
+    $('exam-abandon-btn').addEventListener('click', confirmAbandonExam);
+
+    function confirmAbandonExam() {
+        if (state.submissionLocked || !state.examActive) return;
+        openModal('Abandon In-Progress Assessment?', `
+            <div class="alert">⚠️ Exiting without submitting will discard this session. Abandoned attempts are NOT recorded in Assessment History.</div>
+            <p class="small muted" style="margin:12px 0 16px;">Are you sure you want to leave <strong>${escapeHtml(state.activeExam ? state.activeExam.title : 'this exam')}</strong>?</p>
+            <div class="btn-group" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-close-x').click()">Continue Exam</button>
+                <button type="button" id="modal-confirm-abandon-btn" class="btn btn-danger">Yes, Exit Without Submitting</button>
+            </div>
+        `);
+        $('modal-confirm-abandon-btn').addEventListener('click', async () => {
+            closeModal();
+            state.submissionLocked = true;
+            state.examActive = false;
+            stopExamTimer();
+            try {
+                if (state.activeAttemptId) {
+                    await api(`/api/attempts/${state.activeAttemptId}/abandon`, { method: 'POST' });
+                }
+            } catch (_) {}
+            showToast('Assessment exited without submitting.', 'info');
+            showView('view-student');
+            loadStudentDashboard();
+        });
+    }
 
     $('jump-unanswered-btn').addEventListener('click', () => {
         const size = state.examQuestions.length;
@@ -1387,6 +1414,7 @@
                 <td>
                     <div class="btn-group">
                         <button type="button" class="btn btn-secondary btn-sm qb-view-btn" data-qid="${item.questionId}">View</button>
+                        <button type="button" class="btn btn-primary btn-sm qb-edit-btn" data-qid="${item.questionId}">Edit</button>
                         <button type="button" class="btn btn-danger btn-sm qb-del-btn" data-qid="${item.questionId}">Delete</button>
                     </div>
                 </td>
@@ -1410,6 +1438,13 @@
             });
         });
 
+        tbody.querySelectorAll('.qb-edit-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const item = state.adminQuestions.find((x) => x.questionId === Number(btn.dataset.qid));
+                if (item) openQuestionEditorModal(item);
+            });
+        });
+
         tbody.querySelectorAll('.qb-del-btn').forEach((btn) => {
             btn.addEventListener('click', async () => {
                 const qId = Number(btn.dataset.qid);
@@ -1429,64 +1464,74 @@
     $('admin-q-search').addEventListener('input', renderAdminQuestions);
     $('admin-refresh-questions-btn').addEventListener('click', loadAdminDashboard);
 
-    $('admin-add-question-btn').addEventListener('click', () => {
+    function openQuestionEditorModal(existingQuestion) {
+        const isEdit = Boolean(existingQuestion);
         const examOpts = '<option value="0">-- Standalone Question Bank --</option>' +
             state.adminExams.map((e) => `<option value="${e.examId}">${escapeHtml(e.title)} (ID: ${e.examId})</option>`).join('');
-        openModal('Author New Multiple-Choice Question', `
+        const selectedKey = isEdit ? String(existingQuestion.correctOption || 'A').toUpperCase() : 'A';
+        openModal(isEdit ? `Edit Question #${existingQuestion.questionId}` : 'Author New Multiple-Choice Question', `
             <div id="aq-err" class="alert hidden"></div>
             <form id="aq-form" class="form-stack">
                 <div class="demo-actions">
-                    <div class="field-group"><label>Subject Category</label><input id="aq-subj" type="text" value="Java" required></div>
-                    <div class="field-group"><label>Marks</label><input id="aq-marks" type="number" value="10" step="0.5" min="1"></div>
+                    <div class="field-group"><label>Subject Category</label><input id="aq-subj" type="text" value="${isEdit ? escapeHtml(existingQuestion.subject) : 'Java'}" required></div>
+                    <div class="field-group"><label>Marks</label><input id="aq-marks" type="number" value="${isEdit ? existingQuestion.marks : 10}" step="0.5" min="1"></div>
                 </div>
-                <div class="field-group"><label>Question Statement</label><textarea id="aq-text" rows="2" required></textarea></div>
+                <div class="field-group"><label>Question Statement</label><textarea id="aq-text" rows="2" required>${isEdit ? escapeHtml(existingQuestion.questionText) : ''}</textarea></div>
                 <div class="demo-actions">
-                    <div class="field-group"><label>Option A</label><input id="aq-a" type="text" required></div>
-                    <div class="field-group"><label>Option B</label><input id="aq-b" type="text" required></div>
+                    <div class="field-group"><label>Option A</label><input id="aq-a" type="text" value="${isEdit ? escapeHtml(existingQuestion.optionA) : ''}" required></div>
+                    <div class="field-group"><label>Option B</label><input id="aq-b" type="text" value="${isEdit ? escapeHtml(existingQuestion.optionB) : ''}" required></div>
                 </div>
                 <div class="demo-actions">
-                    <div class="field-group"><label>Option C</label><input id="aq-c" type="text" required></div>
-                    <div class="field-group"><label>Option D</label><input id="aq-d" type="text" required></div>
+                    <div class="field-group"><label>Option C</label><input id="aq-c" type="text" value="${isEdit ? escapeHtml(existingQuestion.optionC) : ''}" required></div>
+                    <div class="field-group"><label>Option D</label><input id="aq-d" type="text" value="${isEdit ? escapeHtml(existingQuestion.optionD) : ''}" required></div>
                 </div>
                 <div class="demo-actions">
                     <div class="field-group">
                         <label>Correct Option</label>
-                        <select id="aq-key"><option>A</option><option>B</option><option>C</option><option>D</option></select>
+                        <select id="aq-key">
+                            ${['A', 'B', 'C', 'D'].map((k) => `<option value="${k}"${k === selectedKey ? ' selected' : ''}>${k}</option>`).join('')}
+                        </select>
                     </div>
+                    ${isEdit ? '' : `
                     <div class="field-group">
                         <label>Link to Exam</label>
                         <select id="aq-exam">${examOpts}</select>
-                    </div>
+                    </div>`}
                 </div>
-                <button type="submit" class="btn btn-teal">Save Question</button>
+                <button type="submit" class="btn btn-teal">${isEdit ? 'Save Question Changes' : 'Save Question'}</button>
             </form>
         `);
         $('aq-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             try {
-                await api('/api/questions', {
-                    method: 'POST',
-                    body: {
-                        subject: $('aq-subj').value,
-                        questionText: $('aq-text').value,
-                        optionA: $('aq-a').value,
-                        optionB: $('aq-b').value,
-                        optionC: $('aq-c').value,
-                        optionD: $('aq-d').value,
-                        correctOption: $('aq-key').value,
-                        marks: Number($('aq-marks').value),
-                        examId: Number($('aq-exam').value)
-                    }
+                const payload = {
+                    subject: $('aq-subj').value,
+                    questionText: $('aq-text').value,
+                    optionA: $('aq-a').value,
+                    optionB: $('aq-b').value,
+                    optionC: $('aq-c').value,
+                    optionD: $('aq-d').value,
+                    correctOption: $('aq-key').value,
+                    marks: Number($('aq-marks').value)
+                };
+                if (!isEdit && $('aq-exam')) {
+                    payload.examId = Number($('aq-exam').value);
+                }
+                await api(isEdit ? `/api/questions/${existingQuestion.questionId}` : '/api/questions', {
+                    method: isEdit ? 'PUT' : 'POST',
+                    body: payload
                 });
                 closeModal();
-                showToast('Question saved to repository!', 'success');
+                showToast(isEdit ? 'Question updated across bank & linked exams!' : 'Question saved to repository!', 'success');
                 loadAdminDashboard();
             } catch (err) {
                 $('aq-err').textContent = err.message;
                 $('aq-err').className = 'alert';
             }
         });
-    });
+    }
+
+    $('admin-add-question-btn').addEventListener('click', () => openQuestionEditorModal(null));
 
     function renderAdminResults() {
         const exam = $('admin-res-exam-filter').value;

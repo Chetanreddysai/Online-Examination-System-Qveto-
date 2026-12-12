@@ -97,6 +97,34 @@ public class QuestionDAO {
     }
 
     /**
+     * Updates an existing question's text, options, correct key, subject, or marks.
+     */
+    public boolean updateQuestion(Question question) {
+        String sql = "UPDATE questions SET subject = ?, question_text = ?, option_a = ?, " +
+                     "option_b = ?, option_c = ?, option_d = ?, correct_option = ?, marks = ? " +
+                     "WHERE question_id = ?";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, question.getSubject().trim());
+            stmt.setString(2, question.getQuestionText().trim());
+            stmt.setString(3, question.getOptionA().trim());
+            stmt.setString(4, question.getOptionB().trim());
+            stmt.setString(5, question.getOptionC().trim());
+            stmt.setString(6, question.getOptionD().trim());
+            stmt.setString(7, question.getCorrectOption().toUpperCase());
+            stmt.setDouble(8, question.getMarks());
+            stmt.setInt(9, question.getQuestionId());
+
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.err.println("[QuestionDAO] updateQuestion error: " + e.getMessage());
+        }
+        return false;
+    }
+
+    /**
      * Maps a question to an exam.
      */
     public boolean linkQuestionToExam(int examId, int questionId, int order) {

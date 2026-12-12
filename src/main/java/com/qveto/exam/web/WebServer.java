@@ -258,6 +258,15 @@ public class WebServer {
                 handleAddQuestion(exchange);
                 return;
             }
+            if ("PUT".equals(method) && path.matches("^/api/questions/\\d+$")) {
+                if (currentUser.getRole() != Role.ADMIN) {
+                    sendJson(exchange, 403, Map.of("error", "Administrator privileges required."));
+                    return;
+                }
+                int questionId = extractId(path, 3);
+                handleUpdateQuestion(exchange, questionId);
+                return;
+            }
             if ("DELETE".equals(method) && path.matches("^/api/questions/\\d+$")) {
                 if (currentUser.getRole() != Role.ADMIN) {
                     sendJson(exchange, 403, Map.of("error", "Administrator privileges required."));
@@ -493,6 +502,33 @@ public class WebServer {
     private void handleAddQuestion(HttpExchange exchange) throws IOException {
         Map<String, Object> body = readJsonBody(exchange);
         Question q = new Question();
+        populateQuestionFromJson(q, body);
+
+        int targetExamId = JsonUtil.asInt(body, "examId", 0);
+        ValidationResult res = examService.addQuestionToBank(q, targetExamId > 0 ? targetExamId : null);
+        if (!res.isValid()) {
+            sendJson(exchange, 400, Map.of("error", res.getFirstError()));
+            return;
+        }
+        sendJson(exchange, 201, Map.of("ok", true, "question", questionToMap(q, true)));
+    }
+
+    private void handleUpdateQuestion(HttpExchange exchange, int questionId) throws IOException {
+        Map<String, Object> body = readJsonBody(exchange);
+        Question updated = new Question();
+        updated.setQuestionId(questionId);
+        populateQuestionFromJson(updated, body);
+
+        ValidationResult res = examService.updateQuestionInBank(updated);
+        if (!res.isValid()) {
+            int code = res.getFirstError().contains("not found") ? 404 : 400;
+            sendJson(exchange, code, Map.of("error", res.getFirstError()));
+            return;
+        }
+        sendJson(exchange, 200, Map.of("ok", true, "question", questionToMap(updated, true)));
+    }
+
+    private void populateQuestionFromJson(Question q, Map<String, Object> body) {
         q.setSubject(JsonUtil.asString(body, "subject"));
         q.setQuestionText(JsonUtil.asString(body, "questionText"));
         q.setOptionA(JsonUtil.asString(body, "optionA"));
@@ -502,14 +538,6 @@ public class WebServer {
         String correct = JsonUtil.asString(body, "correctOption");
         q.setCorrectOption(correct != null ? correct.trim().toUpperCase() : "A");
         q.setMarks(JsonUtil.asDouble(body, "marks", 10.0));
-
-        int targetExamId = JsonUtil.asInt(body, "examId", 0);
-        ValidationResult res = examService.addQuestionToBank(q, targetExamId > 0 ? targetExamId : null);
-        if (!res.isValid()) {
-            sendJson(exchange, 400, Map.of("error", res.getFirstError()));
-            return;
-        }
-        sendJson(exchange, 201, Map.of("ok", true, "question", questionToMap(q, true)));
     }
 
     private void handleGetExamQuestions(HttpExchange exchange, int examId) throws IOException {
