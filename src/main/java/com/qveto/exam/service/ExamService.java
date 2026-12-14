@@ -319,7 +319,7 @@ public class ExamService {
      */
     public boolean toggleExamStatus(int examId) {
         if (DBConnection.isDatabaseConnected()) {
-            for (Exam ex : getAvailableExams()) {
+            for (Exam ex : getAllExams()) {
                 if (ex.getExamId() == examId) {
                     boolean newStatus = !ex.isActive();
                     ex.setActive(newStatus);
@@ -341,6 +341,37 @@ public class ExamService {
     }
 
     /**
+     * Deletes an examination paper while keeping any uniquely linked questions in the reusable bank.
+     */
+    public ValidationResult deleteExam(int examId) {
+        if (examId <= 0) {
+            return ValidationResult.failure("Valid examination ID is required.");
+        }
+
+        if (DBConnection.isDatabaseConnected()) {
+            boolean deleted = examDAO.deleteExam(examId);
+            if (!deleted) {
+                return ValidationResult.failure("Examination not found or database delete failed.");
+            }
+            return ValidationResult.success();
+        }
+
+        boolean removed = store().exams().removeIf(ex -> ex.getExamId() == examId);
+        if (!removed) {
+            return ValidationResult.failure("Examination not found.");
+        }
+
+        List<Question> orphaned = store().examQuestions().remove(examId);
+        if (orphaned != null) {
+            for (Question q : orphaned) {
+                preserveQuestionInStandaloneIfUnlinked(q);
+            }
+        }
+        store().save();
+        return ValidationResult.success();
+    }
+
+    /**
      * Links an existing question from the reusable Question Bank to a specific exam.
      */
     public ValidationResult linkExistingQuestionToExam(int examId, int questionId) {
@@ -349,7 +380,7 @@ public class ExamService {
         }
 
         Exam targetExam = null;
-        for (Exam ex : getAvailableExams()) {
+        for (Exam ex : getAllExams()) {
             if (ex.getExamId() == examId) {
                 targetExam = ex;
                 break;
@@ -423,33 +454,30 @@ public class ExamService {
         }
 
         mapped.remove(removedQuestion);
-
-        // Ensure question remains reusable in standalone bank if not linked to any other exam
-        boolean linkedElsewhere = false;
-        for (List<Question> otherList : store().examQuestions().values()) {
-            for (Question q : otherList) {
-                if (q.getQuestionId() == questionId) {
-                    linkedElsewhere = true;
-                    break;
-                }
-            }
-            if (linkedElsewhere) break;
-        }
-        if (!linkedElsewhere) {
-            boolean inStandalone = false;
-            for (Question q : store().standaloneQuestions()) {
-                if (q.getQuestionId() == questionId) {
-                    inStandalone = true;
-                    break;
-                }
-            }
-            if (!inStandalone) {
-                store().standaloneQuestions().add(removedQuestion);
-            }
-        }
+        preserveQuestionInStandaloneIfUnlinked(removedQuestion);
 
         store().save();
         return ValidationResult.success();
+    }
+
+    private void preserveQuestionInStandaloneIfUnlinked(Question question) {
+        if (question == null) {
+            return;
+        }
+        int qId = question.getQuestionId();
+        for (List<Question> otherList : store().examQuestions().values()) {
+            for (Question q : otherList) {
+                if (q.getQuestionId() == qId) {
+                    return;
+                }
+            }
+        }
+        for (Question q : store().standaloneQuestions()) {
+            if (q.getQuestionId() == qId) {
+                return;
+            }
+        }
+        store().standaloneQuestions().add(question);
     }
 
     /**

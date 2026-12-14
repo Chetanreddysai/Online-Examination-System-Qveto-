@@ -420,40 +420,65 @@
         filtered.forEach((ex) => {
             const tr = document.createElement('tr');
             if (ex.examId === state.selectedExamId) tr.classList.add('selected');
-            const displayQCount = (ex.linkedQuestionCount !== undefined && ex.linkedQuestionCount > 0)
-                ? ex.linkedQuestionCount : ex.totalQuestions;
+            const linked = Number(ex.linkedQuestionCount ?? ex.totalQuestions ?? 0);
+            const qDisplay = linked > 0
+                ? `${linked} MCQs`
+                : '<span class="badge badge-amber">0 MCQs · Not Ready</span>';
             tr.innerHTML = `
                 <td>${ex.examId}</td>
                 <td><strong>${escapeHtml(ex.title)}</strong></td>
                 <td>${ex.durationMinutes} mins</td>
-                <td>${displayQCount} MCQs</td>
+                <td>${qDisplay}</td>
                 <td>${ex.totalMarks} pts</td>
             `;
             tr.addEventListener('click', () => {
                 state.selectedExamId = ex.examId;
                 renderStudentExams();
             });
+            tr.addEventListener('dblclick', () => {
+                state.selectedExamId = ex.examId;
+                openStudentExamPreview(ex);
+            });
             tbody.appendChild(tr);
         });
+
+        const selected = filtered.find((e) => e.examId === state.selectedExamId);
+        $('start-exam-btn').disabled = Boolean(selected && Number(selected.linkedQuestionCount ?? 0) === 0);
     }
 
     $('student-exam-search').addEventListener('input', renderStudentExams);
 
-    $('preview-exam-btn').addEventListener('click', () => {
-        const ex = state.studentExams.find((e) => e.examId === state.selectedExamId);
+    function openStudentExamPreview(ex) {
         if (!ex) return showToast('Please select an examination first.', 'error');
+        const linked = Number(ex.linkedQuestionCount ?? ex.totalQuestions ?? 0);
         openModal('Examination Details & Syllabus', `
             <h3 style="color:var(--primary);margin-bottom:6px;">${escapeHtml(ex.title)}</h3>
             <div class="kpi-grid-4 compact" style="margin:12px 0;">
                 <div class="kpi-mini"><span>Duration</span><strong>${ex.durationMinutes} mins</strong></div>
-                <div class="kpi-mini"><span>Questions</span><strong>${ex.totalQuestions}</strong></div>
+                <div class="kpi-mini"><span>Questions</span><strong>${linked}</strong></div>
                 <div class="kpi-mini"><span>Max Marks</span><strong>${ex.totalMarks}</strong></div>
                 <div class="kpi-mini"><span>Passing %</span><strong>${ex.passingPercentage}%</strong></div>
             </div>
+            ${linked === 0 ? '<div class="alert">⚠️ No questions are linked to this examination yet. An administrator must add questions before you can start.</div>' : ''}
             <p class="bold small" style="margin-bottom:4px;">Syllabus &amp; Scope:</p>
             <div class="question-prompt" style="font-size:13px;font-weight:400;">${escapeHtml(ex.description || 'Comprehensive MCQ assessment.')}</div>
-            <button type="button" class="btn btn-primary" onclick="document.getElementById('modal-close-x').click()">Close Preview</button>
+            <div class="btn-group" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-close-x').click()">Close Preview</button>
+                <button type="button" id="preview-start-exam-btn" class="btn btn-primary" ${linked === 0 ? 'disabled' : ''}>Start Assessment</button>
+            </div>
         `);
+        const startFromPreview = $('preview-start-exam-btn');
+        if (startFromPreview && linked > 0) {
+            startFromPreview.addEventListener('click', () => {
+                closeModal();
+                $('start-exam-btn').click();
+            });
+        }
+    }
+
+    $('preview-exam-btn').addEventListener('click', () => {
+        const ex = state.studentExams.find((e) => e.examId === state.selectedExamId);
+        openStudentExamPreview(ex);
     });
 
     $('start-exam-btn').addEventListener('click', async () => {
@@ -1317,6 +1342,22 @@
         await api(`/api/exams/${state.selectedAdminExamId}/toggle`, { method: 'POST' });
         showToast('Exam status updated.', 'success');
         loadAdminDashboard();
+    });
+
+    $('admin-delete-exam-btn').addEventListener('click', async () => {
+        const selected = state.adminExams.find((ex) => ex.examId === state.selectedAdminExamId);
+        if (!selected) return showToast('Select an exam row first.', 'error');
+        if (!window.confirm(`Delete examination "${selected.title}" (ID: ${selected.examId})? Any uniquely linked questions will remain preserved in the reusable Question Bank.`)) {
+            return;
+        }
+        try {
+            await api(`/api/exams/${selected.examId}`, { method: 'DELETE' });
+            state.selectedAdminExamId = null;
+            showToast('Examination deleted (questions kept in Question Bank).', 'success');
+            loadAdminDashboard();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
     });
 
     function openExamEditorModal(existingExam) {

@@ -202,6 +202,15 @@ public class WebServer {
                 handleUpdateExam(exchange, examId);
                 return;
             }
+            if ("DELETE".equals(method) && path.matches("^/api/exams/\\d+$")) {
+                if (currentUser.getRole() != Role.ADMIN) {
+                    sendJson(exchange, 403, Map.of("error", "Administrator privileges required."));
+                    return;
+                }
+                int examId = extractId(path, 3);
+                handleDeleteExam(exchange, examId);
+                return;
+            }
             if ("POST".equals(method) && path.matches("^/api/exams/\\d+/toggle$")) {
                 if (currentUser.getRole() != Role.ADMIN) {
                     sendJson(exchange, 403, Map.of("error", "Administrator privileges required."));
@@ -469,6 +478,15 @@ public class WebServer {
             return;
         }
         sendJson(exchange, 200, Map.of("ok", true, "exam", examToMap(updated)));
+    }
+
+    private void handleDeleteExam(HttpExchange exchange, int examId) throws IOException {
+        ValidationResult res = examService.deleteExam(examId);
+        if (!res.isValid()) {
+            sendJson(exchange, 404, Map.of("error", res.getFirstError()));
+            return;
+        }
+        sendJson(exchange, 200, Map.of("ok", true));
     }
 
     private void handleDeleteQuestion(HttpExchange exchange, int questionId) throws IOException {

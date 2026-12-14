@@ -141,6 +141,20 @@ public class ExamDAO {
         return false;
     }
 
+    public boolean deleteExam(int examId) {
+        String sql = "DELETE FROM exams WHERE exam_id = ?";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, examId);
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.err.println("[ExamDAO] deleteExam error: " + e.getMessage());
+        }
+        return false;
+    }
+
     private Exam mapResultSetToExam(ResultSet rs) throws SQLException {
         Exam exam = new Exam();
         exam.setExamId(rs.getInt("exam_id"));
