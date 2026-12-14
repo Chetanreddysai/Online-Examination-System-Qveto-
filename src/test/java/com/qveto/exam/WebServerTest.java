@@ -447,6 +447,64 @@ public class WebServerTest {
         }
     }
 
+    @SuppressWarnings("unchecked")
+    public void testAdminDeleteExamEndpointAndGuards() throws Exception {
+        WebServer server = new WebServer(0);
+        server.start();
+        try {
+            String base = server.getBaseUrl();
+
+            String studentToken = JsonUtil.asString(JsonUtil.parseObject(
+                    postJson(base + "/api/auth/login",
+                            Map.of("email", "student1@qveto.com", "password", "Student@123"), null).body()),
+                    "token");
+            String adminToken = JsonUtil.asString(JsonUtil.parseObject(
+                    postJson(base + "/api/auth/login",
+                            Map.of("email", "admin@qveto.com", "password", "Admin@123"), null).body()),
+                    "token");
+
+            // Student role guard
+            HttpResponse<String> studentDel = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/exams/1"))
+                            .header("X-Session-Token", studentToken)
+                            .DELETE().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(403, studentDel.statusCode(), "Student must receive 403 on DELETE /api/exams/{id}");
+
+            // Admin creates then deletes exam
+            HttpResponse<String> createRes = postJson(base + "/api/exams", Map.of(
+                    "title", "Temporary Exam To Delete",
+                    "description", "Testing DELETE /api/exams/{id}",
+                    "durationMinutes", 15,
+                    "totalQuestions", 1,
+                    "totalMarks", 10.0,
+                    "passingPercentage", 50.0,
+                    "active", true
+            ), adminToken);
+            Assert.assertEquals(201, createRes.statusCode());
+            int examId = JsonUtil.asInt((Map<String, Object>) JsonUtil.parseObject(createRes.body()).get("exam"), "examId", 0);
+
+            HttpResponse<String> delRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/exams/" + examId))
+                            .header("X-Session-Token", adminToken)
+                            .DELETE().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(200, delRes.statusCode(), "Admin DELETE /api/exams/{id} should return 200 OK");
+
+            HttpResponse<String> delMissingRes = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/exams/" + examId))
+                            .header("X-Session-Token", adminToken)
+                            .DELETE().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(404, delMissingRes.statusCode(), "Deleting already removed exam must return 404");
+        } finally {
+            server.stop();
+        }
+    }
+
     private HttpResponse<String> postJson(String url, Map<String, Object> body, String token) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                 .header("Content-Type", "application/json")

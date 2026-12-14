@@ -213,4 +213,36 @@ public class ExamServiceTest {
         assertEquals("443", mapped.get(0).getOptionB(), "Updated option B must sync");
         assertEquals(15.0, mapped.get(0).getMarks(), "Updated marks must sync");
     }
+
+    public void testDeleteExamPreservesBankQuestions() {
+        setUp();
+        Exam exam = new Exam(0, "Disposable Exam", "Will be deleted", 15, 1, 10.0, 50.0, true);
+        assertTrue(examService.createExam(exam).isValid());
+        int examId = exam.getExamId();
+
+        Question linkedQ = new Question(0, "Architecture", "Should bank questions survive exam deletion?",
+                "Yes", "No", "Maybe", "Never", "A", 10.0);
+        assertTrue(examService.addQuestionToBank(linkedQ, examId).isValid());
+
+        ValidationResult deleted = examService.deleteExam(examId);
+        assertTrue(deleted.isValid(), "Deleting existing exam should succeed");
+
+        boolean examExists = false;
+        for (Exam ex : examService.getAllExams()) {
+            if (ex.getExamId() == examId) {
+                examExists = true;
+                break;
+            }
+        }
+        assertFalse(examExists, "Deleted exam must not remain in catalog");
+
+        boolean qPreserved = false;
+        for (Question q : examService.getAllQuestionBank()) {
+            if (q.getQuestionId() == linkedQ.getQuestionId()) {
+                qPreserved = true;
+                break;
+            }
+        }
+        assertTrue(qPreserved, "Uniquely linked questions must remain preserved in Question Bank after exam deletion");
+    }
 }
