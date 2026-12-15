@@ -505,6 +505,98 @@ public class WebServerTest {
         }
     }
 
+    @SuppressWarnings("unchecked")
+    public void testAttemptOwnershipAntiLeakAndDoubleSubmitGuards() throws Exception {
+        WebServer server = new WebServer(0);
+        server.start();
+        try {
+            String base = server.getBaseUrl();
+
+            String adminToken = JsonUtil.asString(JsonUtil.parseObject(
+                    postJson(base + "/api/auth/login",
+                            Map.of("email", "admin@qveto.com", "password", "Admin@123"), null).body()),
+                    "token");
+            String student1Token = JsonUtil.asString(JsonUtil.parseObject(
+                    postJson(base + "/api/auth/login",
+                            Map.of("email", "student1@qveto.com", "password", "Student@123"), null).body()),
+                    "token");
+
+            // Register an independent second student for cross-user ownership checks
+            String otherEmail = "peer_" + System.currentTimeMillis() + "@qveto.com";
+            Assert.assertEquals(201, postJson(base + "/api/auth/register", Map.of(
+                    "fullName", "Peer Student",
+                    "email", otherEmail,
+                    "password", "PeerPass@123",
+                    "confirmPassword", "PeerPass@123",
+                    "phone", ""
+            ), null).statusCode());
+            String student2Token = JsonUtil.asString(JsonUtil.parseObject(
+                    postJson(base + "/api/auth/login",
+                            Map.of("email", otherEmail, "password", "PeerPass@123"), null).body()),
+                    "token");
+
+            // 1. Admin creates inactive exam; student must get 403 when trying to start it
+            HttpResponse<String> inactiveCreate = postJson(base + "/api/exams", Map.of(
+                    "title", "Inactive Guard Exam",
+                    "description", "Should block student start",
+                    "durationMinutes", 15,
+                    "totalQuestions", 1,
+                    "totalMarks", 10.0,
+                    "passingPercentage", 50.0,
+                    "active", false
+            ), adminToken);
+            int inactiveExamId = JsonUtil.asInt((Map<String, Object>) JsonUtil.parseObject(inactiveCreate.body()).get("exam"), "examId", 0);
+            HttpResponse<String> startInactive = postJson(base + "/api/attempts/start", Map.of("examId", inactiveExamId), student1Token);
+            Assert.assertEquals(403, startInactive.statusCode(), "Student must be blocked from starting an inactive exam");
+
+            // 2. Student 1 starts Exam #1; unsubmitted attempt review must be blocked (404, never leaks keys)
+            int attemptId = JsonUtil.asInt(JsonUtil.parseObject(
+                    postJson(base + "/api/attempts/start", Map.of("examId", 1), student1Token).body()),
+                    "attemptId", 0);
+
+            HttpResponse<String> earlyReview = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/attempts/" + attemptId + "/review?examId=1"))
+                            .header("X-Session-Token", student1Token)
+                            .GET().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(404, earlyReview.statusCode(), "Review keys must NOT be exposed before submission");
+
+            // 3. Peer student cannot mutate or submit Student 1's active attempt (403)
+            HttpResponse<String> peerAnswer = postJson(base + "/api/attempts/" + attemptId + "/answer",
+                    Map.of("questionId", 1, "selectedOption", "A"), student2Token);
+            Assert.assertEquals(403, peerAnswer.statusCode(), "Other student must receive 403 mutating another candidate's attempt");
+
+            // 4. Student 1 submits attempt -> duplicate submit returns 409 Conflict
+            Assert.assertEquals(200, postJson(base + "/api/attempts/" + attemptId + "/submit",
+                    Map.of("examId", 1, "answers", Map.of("1", "C")), student1Token).statusCode());
+
+            HttpResponse<String> duplicateSubmit = postJson(base + "/api/attempts/" + attemptId + "/submit",
+                    Map.of("examId", 1, "answers", Map.of("1", "C")), student1Token);
+            Assert.assertEquals(409, duplicateSubmit.statusCode(), "Double submission must return 409 Conflict");
+
+            // 5. Peer student cannot view Student 1's graded review (403), but Student 1 & Admin can (200)
+            HttpResponse<String> peerReview = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/attempts/" + attemptId + "/review"))
+                            .header("X-Session-Token", student2Token)
+                            .GET().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(403, peerReview.statusCode(), "Peer student must receive 403 viewing another candidate's review");
+
+            HttpResponse<String> ownerReview = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/attempts/" + attemptId + "/review"))
+                            .header("X-Session-Token", student1Token)
+                            .GET().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(200, ownerReview.statusCode(), "Owner student should retrieve full review with exam metadata");
+            Assert.assertNotNull(JsonUtil.parseObject(ownerReview.body()).get("exam"), "Review payload must include exam details for full scorecard view");
+        } finally {
+            server.stop();
+        }
+    }
+
     private HttpResponse<String> postJson(String url, Map<String, Object> body, String token) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                 .header("Content-Type", "application/json")
