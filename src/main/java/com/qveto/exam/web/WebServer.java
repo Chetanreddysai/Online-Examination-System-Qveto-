@@ -293,12 +293,12 @@ public class WebServer {
             }
             if ("POST".equals(method) && path.matches("^/api/attempts/\\d+/answer$")) {
                 int attemptId = extractId(path, 3);
-                handleRecordAnswer(exchange, attemptId);
+                handleRecordAnswer(exchange, currentUser, attemptId);
                 return;
             }
             if ("POST".equals(method) && path.matches("^/api/attempts/\\d+/abandon$")) {
                 int attemptId = extractId(path, 3);
-                handleAbandonAttempt(exchange, attemptId);
+                handleAbandonAttempt(exchange, currentUser, attemptId);
                 return;
             }
             if ("POST".equals(method) && path.matches("^/api/attempts/\\d+/submit$")) {
@@ -308,7 +308,7 @@ public class WebServer {
             }
             if ("GET".equals(method) && path.matches("^/api/attempts/\\d+/review$")) {
                 int attemptId = extractId(path, 3);
-                handleAttemptReview(exchange, attemptId);
+                handleAttemptReview(exchange, currentUser, attemptId);
                 return;
             }
 
@@ -628,6 +628,10 @@ public class WebServer {
             sendJson(exchange, 404, Map.of("error", "Examination not found."));
             return;
         }
+        if (!targetExam.isActive() && currentUser.getRole() != Role.ADMIN) {
+            sendJson(exchange, 403, Map.of("error", "This examination is currently inactive."));
+            return;
+        }
         List<Question> questions = examService.getQuestionsForExam(examId);
         if (questions == null || questions.isEmpty()) {
             sendJson(exchange, 400, Map.of("error", "No questions are currently mapped to this examination."));
@@ -662,7 +666,25 @@ public class WebServer {
         ));
     }
 
-    private void handleRecordAnswer(HttpExchange exchange, int attemptId) throws IOException {
+    private boolean requireEditableAttempt(HttpExchange exchange, User currentUser, int attemptId) throws IOException {
+        for (ExamResult r : examService.getAllCandidateResults()) {
+            if (r.getAttemptId() == attemptId) {
+                sendJson(exchange, 409, Map.of("error", "This assessment attempt has already been submitted and locked."));
+                return false;
+            }
+        }
+        ExamAttempt active = activeAttempts.get(attemptId);
+        if (active != null && active.getUserId() != currentUser.getUserId() && currentUser.getRole() != Role.ADMIN) {
+            sendJson(exchange, 403, Map.of("error", "You are not authorized to access this assessment attempt."));
+            return false;
+        }
+        return true;
+    }
+
+    private void handleRecordAnswer(HttpExchange exchange, User currentUser, int attemptId) throws IOException {
+        if (!requireEditableAttempt(exchange, currentUser, attemptId)) {
+            return;
+        }
         Map<String, Object> body = readJsonBody(exchange);
         int questionId = JsonUtil.asInt(body, "questionId", 0);
         String selectedOption = JsonUtil.asString(body, "selectedOption");
@@ -677,7 +699,10 @@ public class WebServer {
         sendJson(exchange, 200, Map.of("ok", ok));
     }
 
-    private void handleAbandonAttempt(HttpExchange exchange, int attemptId) throws IOException {
+    private void handleAbandonAttempt(HttpExchange exchange, User currentUser, int attemptId) throws IOException {
+        if (!requireEditableAttempt(exchange, currentUser, attemptId)) {
+            return;
+        }
         boolean ok = examService.abandonAttempt(attemptId);
         activeAttempts.remove(attemptId);
         sendJson(exchange, 200, Map.of("ok", ok));
@@ -685,6 +710,9 @@ public class WebServer {
 
     @SuppressWarnings("unchecked")
     private void handleSubmitAttempt(HttpExchange exchange, User currentUser, int attemptId) throws IOException {
+        if (!requireEditableAttempt(exchange, currentUser, attemptId)) {
+            return;
+        }
         Map<String, Object> body = readJsonBody(exchange);
         int examId = JsonUtil.asInt(body, "examId", 0);
         if (examId <= 0 && activeAttempts.containsKey(attemptId)) {
@@ -740,22 +768,27 @@ public class WebServer {
         ));
     }
 
-    private void handleAttemptReview(HttpExchange exchange, int attemptId) throws IOException {
-        Map<String, String> queryParams = parseQueryParams(exchange.getRequestURI().getRawQuery());
-        int examId = 0;
-        if (queryParams.containsKey("examId")) {
-            try { examId = Integer.parseInt(queryParams.get("examId")); } catch (NumberFormatException ignored) {}
-        }
-
+    private void handleAttemptReview(HttpExchange exchange, User currentUser, int attemptId) throws IOException {
         ExamResult targetResult = null;
         for (ExamResult r : examService.getAllCandidateResults()) {
             if (r.getAttemptId() == attemptId) {
                 targetResult = r;
-                if (examId <= 0) examId = r.getExamId();
                 break;
             }
         }
 
+        if (targetResult == null) {
+            sendJson(exchange, 404, Map.of("error", "Submitted attempt result not found. Answer keys cannot be viewed for unsubmitted attempts."));
+            return;
+        }
+
+        if (currentUser.getRole() != Role.ADMIN && targetResult.getUserId() != currentUser.getUserId()) {
+            sendJson(exchange, 403, Map.of("error", "You are not authorized to view another candidate's submission."));
+            return;
+        }
+
+        int examId = targetResult.getExamId();
+        Exam exam = findExamById(examId);
         List<Question> questions = examService.getQuestionsForExam(examId);
         Map<Integer, String> savedAnswers = examService.getAnswersForAttempt(attemptId);
         if ((savedAnswers == null || savedAnswers.isEmpty()) && attemptSelections.containsKey(attemptId)) {
@@ -775,7 +808,8 @@ public class WebServer {
         }
 
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("result", targetResult != null ? resultToMap(targetResult) : null);
+        payload.put("result", resultToMap(targetResult));
+        payload.put("exam", exam != null ? examToMap(exam) : null);
         payload.put("questions", qOut);
         payload.put("selectedAnswers", ansOut);
         sendJson(exchange, 200, payload);

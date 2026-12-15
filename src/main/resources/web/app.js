@@ -573,7 +573,7 @@
                 <div class="outcome-banner ${resultObj.passed ? 'passed' : 'failed'}" style="margin-bottom:12px;">
                     ${resultObj.passed ? '🏆 PASSED' : '⚠️ FAILED'} — ${Number(resultObj.score).toFixed(1)} / ${Number(resultObj.totalMarks).toFixed(1)} pts (${Number(resultObj.percentage).toFixed(1)}%)
                 </div>
-                <div class="table-wrap">
+                <div class="table-wrap" style="max-height:320px;overflow-y:auto;">
                     <table class="modern-table">
                         <thead>
                             <tr><th>Q#</th><th>Question</th><th>Candidate</th><th>Key</th><th>Outcome</th><th>Pts</th></tr>
@@ -581,7 +581,20 @@
                         <tbody>${rowsHtml || '<tr><td colspan="6" style="text-align:center;">No questions mapped.</td></tr>'}</tbody>
                     </table>
                 </div>
+                <div class="btn-group" style="justify-content:flex-end;margin-top:14px;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('modal-close-x').click()">Close</button>
+                    <button type="button" id="modal-open-full-scorecard-btn" class="btn btn-primary btn-sm">📊 Open Full Scorecard &amp; Rationale</button>
+                </div>
             `);
+            $('modal-open-full-scorecard-btn').addEventListener('click', () => {
+                closeModal();
+                displayResultScorecard({
+                    result: data.result || resultObj,
+                    exam: data.exam || { title: resultObj.examTitle, passingPercentage: 50 },
+                    questions: qs,
+                    selectedAnswers: ans
+                });
+            });
         } catch (err) {
             showToast(err.message, 'error');
         }
@@ -1087,9 +1100,21 @@
         window.print();
     });
 
+    window.addEventListener('beforeunload', (e) => {
+        if (state.examActive && !state.submissionLocked) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
     $('result-return-btn').addEventListener('click', () => {
-        showView('view-student');
-        loadStudentDashboard();
+        if (state.user && state.user.role === 'ADMIN') {
+            showView('view-admin');
+            loadAdminDashboard();
+        } else {
+            showView('view-student');
+            loadStudentDashboard();
+        }
     });
 
     // ==================== ADMIN PORTAL ====================
