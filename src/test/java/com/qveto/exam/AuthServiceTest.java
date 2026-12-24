@@ -62,4 +62,25 @@ public class AuthServiceTest {
         assertFalse(SessionManager.isAuthenticated());
         assertNull(SessionManager.getCurrentUser());
     }
+
+    public void testGetAllStudentsExcludesAdminAndIncludesRegistered() {
+        setUp();
+        String uniqueEmail = "roster_" + System.currentTimeMillis() + "@qveto.com";
+        ValidationResult reg = authService.register(
+                "Roster Candidate", uniqueEmail, "Test@123", "Test@123", "+91 90000 54321"
+        );
+        assertTrue(reg.isValid(), "Registration should succeed");
+
+        java.util.List<User> students = authService.getAllStudents();
+        assertFalse(students.isEmpty(), "Students list must not be empty");
+
+        boolean foundRegistered = false;
+        for (User u : students) {
+            assertEquals(Role.STUDENT, u.getRole(), "Admin accounts must never appear in student roster");
+            if (uniqueEmail.equals(u.getEmail())) {
+                foundRegistered = true;
+            }
+        }
+        assertTrue(foundRegistered, "Newly registered student must appear in getAllStudents roster");
+    }
 }

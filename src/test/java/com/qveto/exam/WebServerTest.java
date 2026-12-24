@@ -597,6 +597,60 @@ public class WebServerTest {
         }
     }
 
+    @SuppressWarnings("unchecked")
+    public void testAdminStudentsRosterEndpointAndGuards() throws Exception {
+        WebServer server = new WebServer(0);
+        server.start();
+        try {
+            String base = server.getBaseUrl();
+
+            String studentToken = JsonUtil.asString(JsonUtil.parseObject(
+                    postJson(base + "/api/auth/login",
+                            Map.of("email", "student1@qveto.com", "password", "Student@123"), null).body()),
+                    "token");
+            String adminToken = JsonUtil.asString(JsonUtil.parseObject(
+                    postJson(base + "/api/auth/login",
+                            Map.of("email", "admin@qveto.com", "password", "Admin@123"), null).body()),
+                    "token");
+
+            // Student forbidden from Admin students roster
+            HttpResponse<String> studentReq = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/admin/students"))
+                            .header("X-Session-Token", studentToken)
+                            .GET().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(403, studentReq.statusCode(), "Student must receive 403 on GET /api/admin/students");
+
+            // Admin retrieves roster with aggregated metrics & zero password hashes
+            HttpResponse<String> adminReq = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/admin/students"))
+                            .header("X-Session-Token", adminToken)
+                            .GET().build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            Assert.assertEquals(200, adminReq.statusCode(), "Admin GET /api/admin/students should return 200 OK");
+            Assert.assertFalse(adminReq.body().contains("passwordHash"), "Roster API must NEVER expose password hashes");
+
+            List<Object> students = (List<Object>) JsonUtil.parseObject(adminReq.body()).get("students");
+            Assert.assertTrue(students.size() >= 2, "Roster should include seeded student accounts");
+
+            Map<String, Object> aarav = null;
+            for (Object obj : students) {
+                Map<String, Object> item = (Map<String, Object>) obj;
+                Assert.assertEquals("STUDENT", JsonUtil.asString(item, "role"));
+                if ("student1@qveto.com".equals(JsonUtil.asString(item, "email"))) {
+                    aarav = item;
+                }
+            }
+            Assert.assertNotNull(aarav, "Seeded student1@qveto.com must appear in roster");
+            Assert.assertTrue(JsonUtil.asInt(aarav, "attemptsCount", 0) >= 1,
+                    "Candidate roster entry should aggregate completed attempt count");
+        } finally {
+            server.stop();
+        }
+    }
+
     private HttpResponse<String> postJson(String url, Map<String, Object> body, String token) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                 .header("Content-Type", "application/json")
