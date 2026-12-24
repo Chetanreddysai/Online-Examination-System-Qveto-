@@ -337,6 +337,14 @@ public class WebServer {
                 sendJson(exchange, 200, Map.of("results", list));
                 return;
             }
+            if ("GET".equals(method) && "/api/admin/students".equals(path)) {
+                if (currentUser.getRole() != Role.ADMIN) {
+                    sendJson(exchange, 403, Map.of("error", "Administrator privileges required."));
+                    return;
+                }
+                handleListAdminStudents(exchange);
+                return;
+            }
             if ("GET".equals(method) && "/api/admin/results/export".equals(path)) {
                 if (currentUser.getRole() != Role.ADMIN) {
                     sendJson(exchange, 403, Map.of("error", "Administrator privileges required."));
@@ -813,6 +821,37 @@ public class WebServer {
         payload.put("questions", qOut);
         payload.put("selectedAnswers", ansOut);
         sendJson(exchange, 200, payload);
+    }
+
+    private void handleListAdminStudents(HttpExchange exchange) throws IOException {
+        List<User> students = authService.getAllStudents();
+        List<ExamResult> allResults = examService.getAllCandidateResults();
+
+        Map<Integer, List<ExamResult>> resultsByUser = new HashMap<>();
+        for (ExamResult r : allResults) {
+            resultsByUser.computeIfAbsent(r.getUserId(), k -> new ArrayList<>()).add(r);
+        }
+
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (User s : students) {
+            Map<String, Object> item = userToMap(s);
+            List<ExamResult> userResults = resultsByUser.getOrDefault(s.getUserId(), Collections.emptyList());
+            int attempts = userResults.size();
+            int passed = 0;
+            double sumPct = 0.0;
+            double bestPct = 0.0;
+            for (ExamResult r : userResults) {
+                if (r.isPassed()) passed++;
+                sumPct += r.getPercentage();
+                if (r.getPercentage() > bestPct) bestPct = r.getPercentage();
+            }
+            item.put("attemptsCount", attempts);
+            item.put("passedCount", passed);
+            item.put("averagePercentage", attempts > 0 ? Math.round((sumPct / attempts) * 10.0) / 10.0 : 0.0);
+            item.put("highestPercentage", attempts > 0 ? Math.round(bestPct * 10.0) / 10.0 : 0.0);
+            out.add(item);
+        }
+        sendJson(exchange, 200, Map.of("students", out));
     }
 
     private void handleExportCsv(HttpExchange exchange) throws IOException {

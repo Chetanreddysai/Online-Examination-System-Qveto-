@@ -1,6 +1,7 @@
 package com.qveto.exam.service;
 
 import com.qveto.exam.dao.UserDAO;
+import com.qveto.exam.model.ExamResult;
 import com.qveto.exam.model.Role;
 import com.qveto.exam.model.User;
 import com.qveto.exam.util.DBConnection;
@@ -8,6 +9,10 @@ import com.qveto.exam.util.PasswordUtil;
 import com.qveto.exam.util.SessionManager;
 import com.qveto.exam.validation.InputValidator;
 import com.qveto.exam.validation.ValidationResult;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 /**
  * Service orchestrating authentication, registration, and session initialization.
@@ -148,6 +153,11 @@ public class AuthService {
         if (offlineUser != null) {
             offlineUser.setFullName(trimmedName);
             offlineUser.setPhone(trimmedPhone);
+            for (ExamResult r : store().results()) {
+                if (r.getUserId() == userId) {
+                    r.setStudentName(trimmedName);
+                }
+            }
             store().save();
         }
 
@@ -214,6 +224,28 @@ public class AuthService {
         }
 
         return ValidationResult.failure("Active session not found.");
+    }
+
+    /**
+     * Retrieves all registered student accounts sorted alphabetically by name.
+     */
+    public List<User> getAllStudents() {
+        if (DBConnection.isDatabaseConnected()) {
+            List<User> dbStudents = userDAO.getAllStudents();
+            if (!dbStudents.isEmpty()) {
+                return dbStudents;
+            }
+        }
+        List<User> students = new ArrayList<>();
+        for (User u : store().users().values()) {
+            if (u.getRole() == Role.STUDENT) {
+                students.add(u);
+            }
+        }
+        students.sort(Comparator.comparing(
+                u -> u.getFullName() != null ? u.getFullName().toLowerCase() : ""
+        ));
+        return students;
     }
 
     public void logout() {

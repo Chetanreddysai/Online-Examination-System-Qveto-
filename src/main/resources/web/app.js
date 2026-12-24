@@ -10,6 +10,7 @@
         selectedAdminExamId: null,
         adminQuestions: [],
         adminResults: [],
+        adminStudents: [],
         filteredAdminResults: [],
         selectedAdminResultIdx: -1,
         activeExam: null,
@@ -1118,29 +1119,35 @@
     });
 
     // ==================== ADMIN PORTAL ====================
-    document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            document.querySelectorAll('[data-admin-tab]').forEach((b) => b.classList.remove('active'));
-            btn.classList.add('active');
-            const tab = btn.dataset.adminTab;
-            $('admin-tab-exams').classList.toggle('active', tab === 'exams');
-            $('admin-tab-questions').classList.toggle('active', tab === 'questions');
-            $('admin-tab-results').classList.toggle('active', tab === 'results');
+    function switchAdminTab(tab) {
+        document.querySelectorAll('[data-admin-tab]').forEach((b) => {
+            b.classList.toggle('active', b.dataset.adminTab === tab);
         });
+        $('admin-tab-exams').classList.toggle('active', tab === 'exams');
+        $('admin-tab-questions').classList.toggle('active', tab === 'questions');
+        $('admin-tab-results').classList.toggle('active', tab === 'results');
+        $('admin-tab-candidates').classList.toggle('active', tab === 'candidates');
+    }
+
+    document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => switchAdminTab(btn.dataset.adminTab));
     });
 
     async function loadAdminDashboard() {
-        const [exData, qData, resData] = await Promise.all([
+        const [exData, qData, resData, studData] = await Promise.all([
             api('/api/exams'),
             api('/api/questions'),
-            api('/api/admin/results')
+            api('/api/admin/results'),
+            api('/api/admin/students')
         ]);
         state.adminExams = exData.exams || [];
         state.adminQuestions = qData.questions || [];
         state.adminResults = resData.results || [];
+        state.adminStudents = studData.students || [];
 
         $('admin-kpi-exams').textContent = state.adminExams.length;
         $('admin-kpi-questions').textContent = state.adminQuestions.length;
+        $('admin-kpi-students').textContent = state.adminStudents.length;
         if (state.adminResults.length) {
             const passed = state.adminResults.filter((r) => r.passed).length;
             $('admin-kpi-passrate').textContent = Math.round((passed / state.adminResults.length) * 100) + '%';
@@ -1170,6 +1177,7 @@
         renderAdminExams();
         renderAdminQuestions();
         renderAdminResults();
+        renderAdminStudents();
     }
 
     function renderAdminExams() {
@@ -1692,6 +1700,56 @@
         window.location.href = '/api/admin/results/export?' + params.toString();
         showToast('Downloading filtered CSV report...', 'success');
     });
+
+    function renderAdminStudents() {
+        const activity = $('admin-cand-activity-filter').value;
+        const q = ($('admin-cand-search').value || '').trim().toLowerCase();
+        const filtered = state.adminStudents.filter((s) => {
+            const attempts = Number(s.attemptsCount || 0);
+            if (activity === 'active' && attempts === 0) return false;
+            if (activity === 'pending' && attempts > 0) return false;
+            if (q) {
+                const hay = (s.fullName + ' ' + s.email + ' ' + (s.phone || '') + ' ' + s.userId).toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+
+        $('admin-students-count').textContent = `Showing ${filtered.length} of ${state.adminStudents.length} registered candidates`;
+        $('admin-students-empty').classList.toggle('hidden', filtered.length > 0);
+
+        const tbody = $('admin-students-tbody');
+        tbody.innerHTML = '';
+        filtered.forEach((s) => {
+            const attempts = Number(s.attemptsCount || 0);
+            const avg = attempts > 0 ? Number(s.averagePercentage).toFixed(1) + '%' : '-';
+            const best = attempts > 0 ? Number(s.highestPercentage).toFixed(1) + '%' : '-';
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${s.userId}</td>
+                <td><strong>${escapeHtml(s.fullName)}</strong></td>
+                <td>${escapeHtml(s.email)}</td>
+                <td>${escapeHtml(s.phone || '-')}</td>
+                <td><span class="badge ${attempts > 0 ? 'badge-blue' : 'badge-gray'}">${attempts}</span></td>
+                <td>${s.passedCount || 0}</td>
+                <td>${avg}</td>
+                <td>${best}</td>
+            `;
+            tr.addEventListener('dblclick', () => {
+                $('admin-res-exam-filter').value = 'All Examinations';
+                $('admin-res-outcome-filter').value = 'All Outcomes';
+                $('admin-res-bracket-filter').value = 'All Scores';
+                $('admin-res-search').value = s.fullName || '';
+                switchAdminTab('results');
+                renderAdminResults();
+            });
+            tbody.appendChild(tr);
+        });
+    }
+
+    $('admin-cand-activity-filter').addEventListener('change', renderAdminStudents);
+    $('admin-cand-search').addEventListener('input', renderAdminStudents);
+    $('admin-refresh-students-btn').addEventListener('click', loadAdminDashboard);
 
     init();
 })();

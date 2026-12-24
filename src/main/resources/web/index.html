@@ -407,7 +407,7 @@
             </header>
 
             <main class="container">
-                <div class="kpi-grid-3">
+                <div class="kpi-grid-4">
                     <div class="kpi-card">
                         <span class="kpi-label">Configured Exams</span>
                         <strong id="admin-kpi-exams" class="kpi-value text-blue">0</strong>
@@ -415,6 +415,10 @@
                     <div class="kpi-card">
                         <span class="kpi-label">Question Bank Items</span>
                         <strong id="admin-kpi-questions" class="kpi-value text-teal">0</strong>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Registered Candidates</span>
+                        <strong id="admin-kpi-students" class="kpi-value text-purple">0</strong>
                     </div>
                     <div class="kpi-card">
                         <span class="kpi-label">System Pass Rate</span>
@@ -426,6 +430,7 @@
                     <button type="button" class="tab-btn active" data-admin-tab="exams">Examination Papers</button>
                     <button type="button" class="tab-btn" data-admin-tab="questions">Question Bank</button>
                     <button type="button" class="tab-btn" data-admin-tab="results">Candidate Results &amp; Reports</button>
+                    <button type="button" class="tab-btn" data-admin-tab="candidates">Candidates Directory</button>
                 </div>
 
                 <!-- Admin Tab 1: Exams -->
@@ -616,6 +621,58 @@
                         <div class="table-footer">
                             <span id="admin-results-count">Showing 0 of 0 candidate submissions</span>
                             <span class="muted">💡 Tip: Double-click any row to inspect answers or export filtered analytics as CSV.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Admin Tab 4: Candidates Directory -->
+                <div id="admin-tab-candidates" class="tab-pane">
+                    <div class="card">
+                        <div class="card-header-row">
+                            <h3 class="text-purple">Registered Candidates Roster &amp; Participation</h3>
+                            <div class="btn-group">
+                                <button type="button" id="admin-refresh-students-btn" class="btn btn-secondary btn-sm">🔄 Refresh</button>
+                            </div>
+                        </div>
+                        <div class="toolbar toolbar-wrap">
+                            <div class="toolbar-item">
+                                <label for="admin-cand-activity-filter">Activity:</label>
+                                <select id="admin-cand-activity-filter">
+                                    <option value="all">All Candidates</option>
+                                    <option value="active">With Attempts</option>
+                                    <option value="pending">No Attempts Yet</option>
+                                </select>
+                            </div>
+                            <div class="toolbar-item grow">
+                                <label for="admin-cand-search">Search:</label>
+                                <input id="admin-cand-search" type="search" placeholder="Search by candidate name, email, phone, or ID...">
+                            </div>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="modern-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Full Name</th>
+                                        <th>Email Address</th>
+                                        <th>Phone</th>
+                                        <th>Attempts</th>
+                                        <th>Passed</th>
+                                        <th>Average %</th>
+                                        <th>Best %</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-students-tbody"></tbody>
+                            </table>
+                            <div id="admin-students-empty" class="empty-state hidden">
+                                <div class="empty-icon">👥</div>
+                                <h4>No Matching Registered Candidates</h4>
+                                <p>New students appear here automatically once they register or sign in.</p>
+                            </div>
+                        </div>
+                        <div class="table-footer">
+                            <span id="admin-students-count">Showing 0 of 0 registered candidates</span>
+                            <span class="muted">💡 Tip: Double-click any candidate row with attempts to filter their submissions under Results &amp; Reports.</span>
                         </div>
                     </div>
                 </div>
